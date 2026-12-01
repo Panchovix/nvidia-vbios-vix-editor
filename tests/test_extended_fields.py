@@ -31,8 +31,8 @@ def repair_fixture(blob):
 
 
 def extended_fixture(*, absent_alt=False, shared=False, high_index=False, unknown_equation=False,
-                     index_tables=False):
-    blob = bytearray(synthetic_blackwell(index_tables=index_tables))
+                     index_tables=False, power_topology=False):
+    blob = bytearray(synthetic_blackwell(index_tables=index_tables, power_topology=power_topology))
     original = backend(from_bytes(blob))
     if high_index:
         # Extend actual image/object boundaries, without a fixed-size parser pin.
@@ -89,6 +89,22 @@ def set_device(blob, device):
     struct.pack_into('<H', blob, parsed.extended_images[0]['npds'] + 6, device & 0xFF80)
 
 
+def structural_desktop_fixture(*, device=0x2C31, chain=True):
+    """Split-rail desktop image of a device without saved GET (STRUCTURAL_DESKTOP_IDS, the RTX PRO 4500 Blackwell):
+    the reviewed row 9 and rows 13/14, with power channels 13/12 on the reviewed NVVDD/MSVDD chains (chain=False
+    clears the channels)."""
+    from nvidia_vbios.rom.blackwell import OUTPUT_CHAINS
+    blob = bytearray(input_fixture(device=device, power_topology=True))
+    parsed = backend(from_bytes(bytes(blob)))
+    for monitor, rail in ((13, 'NVVDD'), (12, 'MSVDD')):
+        channel, power_device = OUTPUT_CHAINS[rail]
+        at = parsed.pointer('P', 0x3C) + 0x11 + 0x1A * monitor
+        blob[at:at + 0x1A] = channel if chain else bytes(0x1A)
+        at = parsed.pointer('P', 0x28) + 0x18 + 0x19 * channel[14]
+        blob[at:at + 0x19] = power_device
+    return repair_fixture(blob)
+
+
 def sff_fixture(*, device=0x2C33, unit=0, monitor=1):
     """Input fixture on the SFF identity with the reviewed row19 slot-power shape."""
     blob = bytearray(input_fixture(device=device))
@@ -100,13 +116,14 @@ def sff_fixture(*, device=0x2C33, unit=0, monitor=1):
     return repair_fixture(blob)
 
 
-def input_fixture(*, unit=1, monitor=9, device=None, extra=None, linked=True, minimum=1, profiles=1):
+def input_fixture(*, unit=1, monitor=9, device=None, extra=None, linked=True, minimum=1, profiles=1,
+                  power_topology=False):
     """Shape row9 like the reviewed 12 V input policy, keeping the profile matching.
 
     Row 7 gets the reviewed linked-limit shape unless linked is false. With
     profiles=0 the override profile is cleared; with 2 it is duplicated.
     """
-    blob = bytearray(extended_fixture())
+    blob = bytearray(extended_fixture(power_topology=power_topology))
     if device is not None:
         set_device(blob, device)
     parsed = backend(from_bytes(bytes(blob)))
@@ -1458,6 +1475,38 @@ class SingleRailPowerTests(unittest.TestCase):
         self.assertNotIn('row 7', unlinked['input_current_rated_ma']['evidence'][0]['observation'])
         linked = descriptors(from_bytes(input_fixture(device=0x2D04)))
         self.assertIn('row 7', linked['input_current_rated_ma']['evidence'][0]['observation'])
+
+    def test_rtx_pro_4500_rows_9_13_14_by_structure(self):
+        """The RTX PRO 4500 Blackwell (0x2c31): split rail, no saved GET. Row 9 is accepted by the non-Max-Q
+        template (not the Max-Q one) and rows 13/14 by the desktop rows on the reviewed NVVDD/MSVDD chains
+        ('structural-desktop'). Without the chains, or on an ID no list names (0x2c58), rows 13/14 stay
+        unrecognized; an edit writes rows 9 and 13 only."""
+        image = from_bytes(structural_desktop_fixture())
+        self.assertEqual([i['association_basis'] for i in backend(image).output_ocp_policies()],
+                         ['structural-desktop'] * 2)
+        fields = descriptors(image)
+        for key in ('input_current_max_ma', 'input_current_rated_ma', 'nvvdd_output_ocp_max_ma',
+                    'nvvdd_output_ocp_rated_ma', 'msvdd_output_ocp_max_ma', 'msvdd_output_ocp_rated_ma'):
+            with self.subTest(key=key):
+                self.assertTrue(fields[key]['editable'])
+                self.assertEqual(fields[key]['evidence'][0]['kind'], 'structural-row-comparison')
+        self.assertEqual(fields['nvvdd_output_ocp_rated_ma']['evidence'][0]['format'],
+                         'GB20x desktop rows13/14 type7; monitors 13/12')
+        self.assertIn('10de:2c31', fields['msvdd_output_ocp_rated_ma']['evidence'][0]['scope'])
+        self.assertIn('no saved GET', fields['nvvdd_output_ocp_rated_ma']['reason'])
+        self.assertNotIn('input_current_rated_ma', descriptors(from_bytes(input_fixture(device=0x2C31, monitor=2))))
+        result = edit(image, {'input_current_max_ma': 90000, 'input_current_rated_ma': 90000,
+                              'nvvdd_output_ocp_max_ma': 120000, 'nvvdd_output_ocp_rated_ma': 120000})
+        source, target = backend(image).power_rows(), backend(result.image).power_rows()
+        self.assertEqual((target[9]['default_raw'], target[9]['maximum_raw'], target[13]['default_raw'],
+                          target[13]['maximum_raw']), (90000, 90000, 120000, 120000))
+        self.assertEqual([i for i in range(len(source)) if source[i] != target[i]], [9, 13])
+        unchained = from_bytes(structural_desktop_fixture(chain=False))
+        self.assertEqual([i['association_basis'] for i in backend(unchained).output_ocp_policies()], [None, None])
+        self.assertNotIn('nvvdd_output_ocp_rated_ma', descriptors(unchained))
+        other = from_bytes(structural_desktop_fixture(device=0x2C58))
+        self.assertEqual([i['association_basis'] for i in backend(other).output_ocp_policies()], [None, None])
+        self.assertNotIn('input_current_rated_ma', descriptors(other))
 
     def test_new_ids_need_their_row9_template_and_the_5060ti_slot_row18(self):
         self.assertTrue(descriptors(from_bytes(input_fixture(device=0x2D04)))['input_current_rated_ma']['editable'])

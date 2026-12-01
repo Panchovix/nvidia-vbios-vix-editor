@@ -3,6 +3,17 @@
 What each change does, where it applies, what was tested and its risks. CHANGELOG.md lists the same
 changes, one line each, in the same order.
 
+## 0.1.50
+
+- **RTX PRO 4500 Blackwell: 12 V input current and output OCP fields.** The editor only showed row 9 of this card
+  (10de:2c31, 98.03.A2.00.01) as a read-only raw value, so a raised board power ceiling stopped at about 244 W: the
+  20 A of its 12 V input current policy at 12.2 V. Its row 9 and its rows 13/14 are byte for byte the rows of the
+  GET-reviewed RTX 5080 and 5070 Ti, and the power channels and devices those rows read are identical too, so it now
+  gets **12 V input current limit** (20 A rated, policy 7 copy 33 A) and **NVVDD/MSVDD output OCP** (240/90 A rated),
+  as on the other RTX 50 boards. There is no saved runtime reading of this card: the rated output OCP stays
+  experimental. Its GR rail gating switch now covers entry 0, the one its stock image enables, as on the RTX PRO
+  4000 SFF. Tested offline on that image. Not tested on hardware yet.
+
 ## 0.1.49
 
 - **RTX 50: raising the board power ceiling or the 12 V input current also raises the lower cable sense

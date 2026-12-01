@@ -1205,7 +1205,7 @@ SINGLE_RAIL_EVIDENCE = {
 STRUCTURAL_ROW_EVIDENCE = {
     'kind': 'structural-row-comparison', 'source': 'reviewed Blackwell structural row comparison',
     'scope': 'RTX PRO 6000 Blackwell Workstation Edition 98.02.81.00.07, RTX 5060 Ti 98.06.39.00.B2, '
-             'RTX 5070 98.05.28.00.1B',
+             'RTX 5070 98.05.28.00.1B, RTX PRO 4500 Blackwell 98.03.A2.00.01',
     'set_tested': False, 'runtime_get': False}
 NOTEBOOK_OCP_EVIDENCE = dict(
     STRUCTURAL_ROW_EVIDENCE, source='reviewed Blackwell notebook table layout',
@@ -1215,6 +1215,13 @@ NOTEBOOK_OCP_EVIDENCE = dict(
                 '27/28 -> power channels and devices byte-identical to the reviewed NVVDD/MSVDD outputs; any image '
                 'with the notebook power layout and the two-row rail table whose rows and chains match is '
                 'recognized, whatever its device; the chain is checked on GET-reviewed desktop IDs too')
+# The RTX PRO 4500 Blackwell (split rail, no saved GET): rows 13/14 and their chains equal the reviewed desktop ones.
+DESKTOP_OCP_EVIDENCE = dict(
+    STRUCTURAL_ROW_EVIDENCE, scope='RTX PRO 4500 Blackwell 98.03.A2.00.01 (10de:2c31)',
+    format='GB20x desktop rows13/14 type7; monitors 13/12',
+    observation='rows 13/14 equal the GET-reviewed desktop rows byte for byte (range bytes excluded); monitors '
+                '13/12 -> power channels and devices byte-identical to the reviewed NVVDD/MSVDD outputs; accepted '
+                'only on the listed device IDs')
 SINGLE_RAIL_OCP_EVIDENCE = dict(
     STRUCTURAL_ROW_EVIDENCE, format='GB20x single-rail row13 type7; monitor 26',
     observation='row13 monitor 26 -> power channel 26 (P+0x3c) and power device 9 (P+0x28) are byte-identical '
@@ -3034,6 +3041,8 @@ def output_ocp(image, parser):
             evidence = [dict(SINGLE_RAIL_OCP_EVIDENCE, immutable_row_sha256=item['immutable_row_sha256'])]
         elif item.get('association_basis') == 'structural-notebook':
             evidence = [dict(NOTEBOOK_OCP_EVIDENCE, immutable_row_sha256=item['immutable_row_sha256'])]
+        elif item.get('association_basis') == 'structural-desktop':
+            evidence = [dict(DESKTOP_OCP_EVIDENCE, immutable_row_sha256=item['immutable_row_sha256'])]
         elif item.get('association_basis') == 'structural-notebook-single-rail':
             evidence = [dict(NOTEBOOK_SINGLE_RAIL_OCP_EVIDENCE, immutable_row_sha256=item['immutable_row_sha256'])]
         identity = rail_identity(parser, item, ocp=True)
@@ -3087,6 +3096,10 @@ def output_ocp(image, parser):
                                        'the single-rail images but no saved GET; not hardware-tested; stored value, not a '
                                        'hardware-safe current rating'
                                        if item.get('association_basis') == 'structural-notebook-single-rail' else
+                                       'experimental: rated output OCP; on the GET-reviewed sources it is enforced from '
+                                       'boot (current = rated); this image has their desktop rows and channel chains but '
+                                       'no saved GET; not hardware-tested; stored value, not a hardware-safe current rating'
+                                       if item.get('association_basis') == 'structural-desktop' else
                                        'experimental: rated output OCP; on the GET-reviewed sources it is enforced from '
                                        'boot (current = rated); this image matches their NVVDD channel chain but has no '
                                        'saved GET; not hardware-tested; stored value, not a hardware-safe current rating'))
@@ -5960,13 +5973,15 @@ LPWR_DISABLED = {
 TURING_GR_PG_DESKTOPS = (0x1E02, 0x1E07, 0x1E30, 0x1E81, 0x1E84, 0x1E87, 0x1F06, 0x1F07, 0x1F08)
 TURING_GR_PG_OTHERS = (0x1E90, 0x1E91, 0x1E93, 0x1F10, 0x1F11, 0x1F82, 0x1F83, 0x2182, 0x2184, 0x2187, 0x2191, 0x21C4)
 LPWR_STOCK = {
-    # GB20x: RTX PRO 4000 SFF, RTX 5080 Laptop GPU and RTX 5090 Laptop GPU (their GR rail gating tables are
-    # byte-identical; each laptop rests on one image, 98.03.5C.00.F2 and 98.03.5C.00.72, so an image of either
-    # that ships entries 0..2 as 0xfe reads as Off, and Stock enables them); GA102: RTX 3090, 3080, 3080 Ti,
+    # GB20x: RTX PRO 4000 SFF and RTX PRO 4500 (entry 0; the RTX PRO 4500 rests on one image, 98.03.A2.00.01),
+    # RTX 5080 Laptop GPU and RTX 5090 Laptop GPU (their GR rail gating tables are byte-identical; each laptop
+    # rests on one image, 98.03.5C.00.F2 and 98.03.5C.00.72, so an image of either that ships entries 0..2 as
+    # 0xfe reads as Off, and Stock enables them); GA102: RTX 3090, 3080, 3080 Ti,
     # 3080 12GB, RTX A6000, A5000, A4500, A5500 (entries 0..1) and A40 (entry 0); not the RTX 3090 Ti, which
     # ships it disabled.
-    'gr_rg': {0x2C33: (0,), 0x2C59: (0, 1, 2), 0x2C18: (0, 1, 2), 0x2204: (0, 1), 0x2206: (0, 1), 0x2208: (0, 1),
-              0x220A: (0, 1), 0x2230: (0, 1), 0x2231: (0, 1), 0x2232: (0, 1), 0x2233: (0, 1), 0x2235: (0,)},
+    'gr_rg': {0x2C33: (0,), 0x2C31: (0,), 0x2C59: (0, 1, 2), 0x2C18: (0, 1, 2), 0x2204: (0, 1), 0x2206: (0, 1),
+              0x2208: (0, 1), 0x220A: (0, 1), 0x2230: (0, 1), 0x2231: (0, 1), 0x2232: (0, 1), 0x2233: (0, 1),
+              0x2235: (0,)},
     # Ada: RTX 6000 Ada, RTX 5000 Ada (desktop and laptop), RTX 4500 and 4000 Ada, RTX 2000 Ada, RTX 4070 Ti SUPER,
     # RTX 4060 Ti (8 and 16 GB), RTX 4060, RTX 4080, 4070, 4060 and 4050 Laptop GPUs (entry 0).
     'difr': {device: (0,) for device in (0x26B1, 0x26B2, 0x2730, 0x27B1, 0x27B2, 0x28B0, 0x2705, 0x2803, 0x2805,

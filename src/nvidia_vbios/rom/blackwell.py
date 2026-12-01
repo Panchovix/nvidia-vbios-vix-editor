@@ -33,6 +33,9 @@ def positions(blob, needle, start=0, end=None):
 # Single-rail images (NVVDD only) accepted by static comparison; no saved GET.
 # 0x2BB1 RTX PRO 6000 Workstation, 0x2D04 RTX 5060 Ti, 0x2F04 RTX 5070.
 SINGLE_RAIL_IDS = (0x2BB1, 0x2D04, 0x2F04)
+# Split-rail desktop images with no saved GET whose rows 9/13/14 are accepted by static comparison
+# with the GET-reviewed desktop rows: 0x2C31 RTX PRO 4500 Blackwell (GB203).
+STRUCTURAL_DESKTOP_IDS = (0x2C31,)
 # Fingerprint of the NVVDD output OCP row 13 of those single-rail images (sha256 of row bytes 0..12
 # and 25..101: type 7, mA, monitor 26). The RTX 5050 Laptop GPU (0x2D98, 98.07.29.00.7E, notebook
 # layout on the single-rail table) stores the same row.
@@ -574,6 +577,12 @@ class BlackwellRom:
         its monitor's power channel and that channel's power device are
         byte-identical to the reviewed NVVDD ones; row 14 has no MSVDD there.
 
+        The split-rail desktop IDs of STRUCTURAL_DESKTOP_IDS have no saved GET
+        either. Their rows 13/14 are accepted only when they equal the reviewed
+        desktop rows (range bytes excluded) and each monitor's channel and power
+        device are byte-identical to the reviewed NVVDD/MSVDD outputs
+        ('structural-desktop').
+
         Notebook images (notebook_power_layout with the two-row rail table, any
         device) have no saved GET either. Rows 13/14 are accepted only when they
         match the Max-Q fingerprints and each monitor's channel and power device
@@ -596,6 +605,7 @@ class BlackwellRom:
                 'ae80a96ab922206ba9ccff0ab634e3f926d095040c51d04f400eeab6c3a1d5a1')
         reviewed = device in (0x2BB4, 0x2B85, 0x2C02, 0x2C05, 0x2C33)
         single = device in SINGLE_RAIL_IDS and self.single_rail()
+        desktop = device in STRUCTURAL_DESKTOP_IDS and self.split_rail() and not self.notebook_power_layout()
         # A notebook is recognized by its power table layout and its NVVDD/MSVDD rail table; its rows 13/14
         # must then be byte for byte the Max-Q rows (range bytes excluded) and their monitors follow the
         # reviewed chains.
@@ -619,6 +629,8 @@ class BlackwellRom:
                 basis = 'saved-get'
             elif ordered and single and fingerprint == saved[i] and self.nvvdd_channel_chain(raw[5]):
                 basis = 'structural-channel'
+            elif ordered and desktop and fingerprint == saved[i] and self.output_channel_chain(raw[5], label):
+                basis = 'structural-desktop'
             elif ordered and notebook and fingerprint == maxq[i] and self.output_channel_chain(raw[5], label):
                 basis = 'structural-notebook'
             elif (ordered and single_notebook and label == 'NVVDD' and fingerprint == SINGLE_RAIL_OCP_ROW and
@@ -764,7 +776,10 @@ class BlackwellRom:
 
         The single-rail images have no saved GET. They are accepted because
         their rows 9 and 7 match a reviewed fingerprint: the non-Max-Q one on
-        0x2BB1 and 0x2D04, the Max-Q one (monitor 2) on 0x2F04.
+        0x2BB1 and 0x2D04, the Max-Q one (monitor 2) on 0x2F04. The split-rail
+        RTX PRO 4500 Blackwell (0x2C31) has no saved GET either and is accepted
+        the same way with the non-Max-Q one; its row 7 stores 33 A at +61, above
+        its 20 A row 9 limit.
         """
         rows = self.power_rows()
         row, linked_row = rows[9], rows[7]
@@ -774,7 +789,8 @@ class BlackwellRom:
         other_template = '7c5a98dbd3611f9d253b399e6e23658374fdcd2462cb66148a9fac0c67e80116'
         expected = {0x2BB4: maxq_template, 0x2F04: maxq_template, 0x2B85: other_template,
                     0x2C02: other_template, 0x2C05: other_template, 0x2C33: other_template,
-                    0x2BB1: other_template, 0x2D04: other_template}.get(self.legacy['device'])
+                    0x2BB1: other_template, 0x2D04: other_template,
+                    0x2C31: other_template}.get(self.legacy['device'])
         recognized = (expected is not None and
                       row['type'] == 11 and raw[1] == 1 and fingerprint == expected and
                       0 <= row['minimum_raw'] <= row['default_raw'] <= row['maximum_raw'])

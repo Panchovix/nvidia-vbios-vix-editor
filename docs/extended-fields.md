@@ -135,7 +135,7 @@ The minimum editable OCP maximum is its unchanged factory rated/default value.
 | `xbar/sys/vid_min/max_table_mhz`, `dram_min_table_mhz` | Clock offset range in table MHz | Experimental, reviewed Blackwell and Ada; Ampere; Turing `dram_min_table_mhz` only (its XBAR/SYS/VID rows store no range); `dram_min_table_mhz` carries the flag of `memory_offset_min_mhz` (not experimental on GB20x) |
 | `perf_cf_util_policy` | PERF_CF utilization policy (policy entry 0, bit 7): 1 on, 0 off | Experimental, GB20x, Ada, Ampere and Turing, Advanced section; see [Advanced section](#advanced-section-performance-controllers-and-idle-power) |
 | `perf_cf_D_target_pct`, `perf_cf_D_jump_pct`, `perf_cf_D_hysteresis_down`, `perf_cf_D_hysteresis_up` (D = `gpc`, `dram`, `vid`) | Utilization target and jump threshold (whole %) and decrease/increase hysteresis counts of the GPC, DRAM and video utilization controllers | Experimental, GB20x, Ada, Ampere and Turing, Advanced section; only while `perf_cf_util_policy` is 1 (`depends_on`) |
-| `lpwr_gr_power_gating`, `lpwr_mscg`, `lpwr_nvdec_gating`, `lpwr_nvenc_gating`, `lpwr_ofa_gating`, `lpwr_nvjpg_gating`, `lpwr_difr`, `lpwr_gr_rail_gating` | LPWR idle power feature switches: 1 Stock, 0 Off (bit 0 of the entries the image enables in stock) | Experimental, Advanced section; GR power gating and MSCG on every family, the video engines on GB20x, DIFR on GB20x and Ada, GR rail gating where the image enables it (in the corpus the RTX PRO 4000 SFF, RTX 5080 and 5090 Laptop GPU, GA102 RTX 3080/3090 and RTX A4500..A6000, A40); `lpwr_coverage: "enabled-entries"` on a product the editor has not reviewed ([which entries a switch covers](#lpwr-idle-power-switches-and-idle-times)) |
+| `lpwr_gr_power_gating`, `lpwr_mscg`, `lpwr_nvdec_gating`, `lpwr_nvenc_gating`, `lpwr_ofa_gating`, `lpwr_nvjpg_gating`, `lpwr_difr`, `lpwr_gr_rail_gating` | LPWR idle power feature switches: 1 Stock, 0 Off (bit 0 of the entries the image enables in stock) | Experimental, Advanced section; GR power gating and MSCG on every family, the video engines on GB20x, DIFR on GB20x and Ada, GR rail gating where the image enables it (in the corpus the RTX PRO 4000 SFF and 4500, RTX 5080 and 5090 Laptop GPU, GA102 RTX 3080/3090 and RTX A4500..A6000, A40); `lpwr_coverage: "enabled-entries"` on a product the editor has not reviewed ([which entries a switch covers](#lpwr-idle-power-switches-and-idle-times)) |
 | `lpwr_difr_dfpr_idle_ms`, `lpwr_difr_sw_asr_idle_us`, `lpwr_difr_cg_idle_us`, `lpwr_gr_rail_gating_idle_us` | LPWR idle times (DIFR DFPR, SW-ASR and clock gating; GR rail gating) | Experimental, GB20x, Ada and Ampere, Advanced section; 0.5x..4x stock; only while their switch is Stock (`depends_on`) |
 
 Each selector field uses one complete role name, for example
@@ -1000,7 +1000,7 @@ Policy 7 also stores a limit linked to policy 9, exposed as the separate field
 `input_current_policy7_limit_ma`:
 
 - row 7 byte 33 is 9, and its value at row+61 equals the row 9 limit on every
-  reviewed source;
+  reviewed source (the RTX PRO 4500 Blackwell stores 33 A there over a 20 A row 9);
 - saved GET INFO of policy 7 references policy 9, and its CONTROL carries policy 9's
   current value;
 - a third-party XOC image raised this value from 80 A to 160 A while setting row 9 to
@@ -1563,6 +1563,30 @@ with `runtime_get: false`:
   (150 W), and is offered as the opt-in `connector_1_power_*` (see the auxiliary power
   connector input above).
 - `api_rail_index` stays unknown. No edited value has been booted on these boards.
+
+## RTX PRO 4500 Blackwell (structural power rows)
+
+| Image | PCI ID | BIOS |
+|---|---|---|
+| GB203 RTX PRO 4500 Blackwell | `10de:2c31` | `98.03.A2.00.01` |
+
+This image has the split-rail tables of the reviewed sources but no saved GET. Its power
+rows are accepted by static comparison (`STRUCTURAL_DESKTOP_IDS`), with a
+`structural-row-comparison` evidence entry and `runtime_get: false`:
+
+- **12 V input current.** Row 9 equals the non-Max-Q template (monitor 9) and row 7 the
+  linked-limit shape, as on the RTX 5080 and 5070 Ti. Row 9 stores 1/20000/20000 mA and
+  row 7 stores 33000 mA at +61; every other stock image in the corpus stores the same value
+  in both. An
+  owner report on this board, with the ceiling raised to 250, 300 and 325 W, plateaued at
+  about 244 W under SW power cap, which matches 20 A at 12.2 V.
+- **Output OCP.** Rows 13 and 14 equal the GET-reviewed desktop rows byte for byte (range
+  bytes excluded), and monitors 13/12 read power channels and devices byte-identical to
+  the reviewed NVVDD/MSVDD outputs (`structural-desktop`). Stock rated: NVVDD 240 A, MSVDD
+  90 A, maxima 5001 A. The rated fields stay experimental.
+
+Another device ID with the same rows is not accepted: the list names devices one by one,
+as for the 12 V input template. No edited value has been booted on this board.
 
 ## Notebook images (RTX 5050, 5080 and 5090 Laptop GPU)
 
@@ -2570,7 +2594,7 @@ an entry whose bit 0 is clear is skipped, for each of these features.
   Laptop GPU), but the GeForce desktops store 0xfe
   on entry 0 (RTX 5090) or entries 0..1 (RTX 5080, 5070 Ti), the same byte a
   switched-off enabled entry stores, so the bytes cannot tell those apart. On the
-  products whose stock entries are reviewed (PCI device 2c33: entry 0; 2c59 and 2c18,
+  products whose stock entries are reviewed (PCI devices 2c33 and 2c31: entry 0; 2c59 and 2c18,
   whose GR rail gating tables are byte-identical: entries 0..2) the switch covers those
   entries, also in a copy saved with Off, and only while they store 0xff or 0xfe. Each
   laptop rests on one image, so an image of either that ships entries 0..2 as 0xfe would
