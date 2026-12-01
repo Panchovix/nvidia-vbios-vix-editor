@@ -31,27 +31,27 @@ nvgpu `bios.h` structure definitions (MIT). No NVIDIA source file is included.
 | mingw-w64-ucrt-x86_64-brotli | 1.2.1-1 | MIT | third_party/mingw-w64-ucrt-x86_64-brotli/ | libbrotlicommon.dll libbrotlidec.dll |
 | mingw-w64-ucrt-x86_64-bzip2 | 1.0.8-4 | custom | third_party/mingw-w64-ucrt-x86_64-bzip2/ | libbz2-1.dll |
 | mingw-w64-ucrt-x86_64-cairo | 1.18.6-2 | LGPL-2.1-or-later OR MPL-1.1 | third_party/mingw-w64-ucrt-x86_64-cairo/ | libcairo-2.dll libcairo-gobject-2.dll libcairo-script-interpreter-2.dll |
-| mingw-w64-ucrt-x86_64-expat | 2.10.0-1 | MIT | third_party/mingw-w64-ucrt-x86_64-expat/ | libexpat-1.dll |
+| mingw-w64-ucrt-x86_64-expat | 2.11.0-1 | MIT | third_party/mingw-w64-ucrt-x86_64-expat/ | libexpat-1.dll |
 | mingw-w64-ucrt-x86_64-fontconfig | 2.18.4-1 | custom | third_party/mingw-w64-ucrt-x86_64-fontconfig/ | libfontconfig-1.dll |
 | mingw-w64-ucrt-x86_64-freetype | 2.15.0-1 | GPL-2.0-or-later OR FTL | third_party/mingw-w64-ucrt-x86_64-freetype/ | libfreetype-6.dll |
 | mingw-w64-ucrt-x86_64-fribidi | 1.0.18-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-fribidi/ | libfribidi-0.dll |
 | mingw-w64-ucrt-x86_64-gdk-pixbuf2 | 2.44.8-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gdk-pixbuf2/ | libgdk_pixbuf-2.0-0.dll GdkPixbuf-2.0.typelib |
 | mingw-w64-ucrt-x86_64-gettext-runtime | 1.0-1 | GPL-3.0-or-later AND LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gettext-runtime/ | libintl-8.dll |
-| mingw-w64-ucrt-x86_64-glib2 | 2.90.1-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-glib2/ | libgio-2.0-0.dll libgirepository-2.0-0.dll libglib-2.0-0.dll libgmodule-2.0-0.dll libgobject-2.0-0.dll Gio-2.0.typelib GioWin32-2.0.typelib GLib-2.0.typelib GLibWin32-2.0.typelib GModule-2.0.typelib GObject-2.0.typelib |
+| mingw-w64-ucrt-x86_64-glib2 | 2.90.2-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-glib2/ | libgio-2.0-0.dll libgirepository-2.0-0.dll libglib-2.0-0.dll libgmodule-2.0-0.dll libgobject-2.0-0.dll Gio-2.0.typelib GioWin32-2.0.typelib GLib-2.0.typelib GLibWin32-2.0.typelib GModule-2.0.typelib GObject-2.0.typelib |
 | mingw-w64-ucrt-x86_64-gobject-introspection-runtime | 1.86.0-4 | LGPL-2.0-only | third_party/mingw-w64-ucrt-x86_64-gobject-introspection-runtime/ (standard text) | cairo-1.0.typelib freetype2-2.0.typelib |
 | mingw-w64-ucrt-x86_64-graphene | 1.10.8-3 | MIT | third_party/mingw-w64-ucrt-x86_64-graphene/ | libgraphene-1.0-0.dll Graphene-1.0.typelib |
 | mingw-w64-ucrt-x86_64-graphite2 | 1.3.15-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-graphite2/ | libgraphite2.dll |
 | mingw-w64-ucrt-x86_64-gst-plugins-bad-libs | 1.28.9-2 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gst-plugins-bad-libs/ (standard text) | libgstd3d12-1.0-0.dll libgstd3dshader-1.0-0.dll libgstplay-1.0-0.dll |
 | mingw-w64-ucrt-x86_64-gst-plugins-base | 1.28.9-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gst-plugins-base/ | libgstallocators-1.0-0.dll libgstaudio-1.0-0.dll libgstgl-1.0-0.dll libgstpbutils-1.0-0.dll libgsttag-1.0-0.dll libgstvideo-1.0-0.dll |
 | mingw-w64-ucrt-x86_64-gstreamer | 1.28.9-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gstreamer/ (standard text) | libgstbase-1.0-0.dll libgstreamer-1.0-0.dll |
-| mingw-w64-ucrt-x86_64-gtk4 | 4.24.1-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gtk4/ | libgtk-4-1.dll Gdk-4.0.typelib Gsk-4.0.typelib Gtk-4.0.typelib |
+| mingw-w64-ucrt-x86_64-gtk4 | 4.24.2-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-gtk4/ | libgtk-4-1.dll Gdk-4.0.typelib Gsk-4.0.typelib Gtk-4.0.typelib |
 | mingw-w64-ucrt-x86_64-harfbuzz | 15.2.0-1 | MIT | third_party/mingw-w64-ucrt-x86_64-harfbuzz/ | libharfbuzz-0.dll libharfbuzz-gobject-0.dll libharfbuzz-subset-0.dll HarfBuzz-0.0.typelib |
 | mingw-w64-ucrt-x86_64-jbigkit | 2.1-6 | GPL-2.0 | third_party/mingw-w64-ucrt-x86_64-jbigkit/ | libjbig-0.dll |
 | mingw-w64-ucrt-x86_64-lerc | 4.1.1-1 | Apache-2.0 | third_party/mingw-w64-ucrt-x86_64-lerc/ | libLerc.dll |
 | mingw-w64-ucrt-x86_64-libdatrie | 0.2.14-1 | LGPL | third_party/mingw-w64-ucrt-x86_64-libdatrie/ | libdatrie-1.dll |
 | mingw-w64-ucrt-x86_64-libdeflate | 1.26-1 | MIT | third_party/mingw-w64-ucrt-x86_64-libdeflate/ | libdeflate.dll |
 | mingw-w64-ucrt-x86_64-libepoxy | 1.5.10-7 | MIT | third_party/mingw-w64-ucrt-x86_64-libepoxy/ | libepoxy-0.dll |
-| mingw-w64-ucrt-x86_64-libffi | 3.8.1-1 | MIT | third_party/mingw-w64-ucrt-x86_64-libffi/ | libffi-8.dll |
+| mingw-w64-ucrt-x86_64-libffi | 3.8.2-1 | MIT | third_party/mingw-w64-ucrt-x86_64-libffi/ | libffi-8.dll |
 | mingw-w64-ucrt-x86_64-libgcc | 16.2.0-7 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | third_party/mingw-w64-ucrt-x86_64-libgcc/ | libgcc_s_seh-1.dll |
 | mingw-w64-ucrt-x86_64-libiconv | 1.19.1-1 | LGPL-2.1-or-later  documentation:GPL-3.0-or-later | third_party/mingw-w64-ucrt-x86_64-libiconv/ | libiconv-2.dll |
 | mingw-w64-ucrt-x86_64-libjpeg-turbo | 3.2.1-1 | custom:BSD-like | third_party/mingw-w64-ucrt-x86_64-libjpeg-turbo/ | libjpeg-8.dll |
@@ -60,7 +60,7 @@ nvgpu `bios.h` structure definitions (MIT). No NVIDIA source file is included.
 | mingw-w64-ucrt-x86_64-libthai | 0.1.30-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-libthai/ | libthai-0.dll |
 | mingw-w64-ucrt-x86_64-libtiff | 4.7.2-2 | MIT | third_party/mingw-w64-ucrt-x86_64-libtiff/ | libtiff-6.dll |
 | mingw-w64-ucrt-x86_64-libwebp | 1.6.0-1 | BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-libwebp/ | libsharpyuv-0.dll libwebp-7.dll |
-| mingw-w64-ucrt-x86_64-libwinpthread | 14.0.0.r598.ge3d18511f-1 | MIT AND BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-libwinpthread/ | libwinpthread-1.dll |
+| mingw-w64-ucrt-x86_64-libwinpthread | 14.0.0.r757.g7dceb7d77-1 | MIT AND BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-libwinpthread/ | libwinpthread-1.dll |
 | mingw-w64-ucrt-x86_64-lzo2 | 2.10-3 | GPL-2.0-or-later | third_party/mingw-w64-ucrt-x86_64-lzo2/ | liblzo2-2.dll |
 | mingw-w64-ucrt-x86_64-mpdecimal | 4.0.1-3 | BSD-2-Clause | third_party/mingw-w64-ucrt-x86_64-mpdecimal/ | libmpdec-4.dll |
 | mingw-w64-ucrt-x86_64-openssl | 4.1.0-1 | Apache-2.0 | third_party/mingw-w64-ucrt-x86_64-openssl/ | libcrypto-4-x64.dll libssl-4-x64.dll |
@@ -73,7 +73,7 @@ nvgpu `bios.h` structure definitions (MIT). No NVIDIA source file is included.
 | mingw-w64-ucrt-x86_64-vulkan-loader | 1~1.4.363.0-1 | Apache-2.0 | third_party/mingw-w64-ucrt-x86_64-vulkan-loader/ | vulkan-1.dll |
 | mingw-w64-ucrt-x86_64-xz | 5.8.4-1 | 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later | third_party/mingw-w64-ucrt-x86_64-xz/ | liblzma-5.dll |
 | mingw-w64-ucrt-x86_64-zlib | 1.4-2 | Zlib | third_party/mingw-w64-ucrt-x86_64-zlib/ | libz-1.dll zlib1.dll |
-| mingw-w64-ucrt-x86_64-zstd | 1.5.7-2 | BSD-3-Clause OR GPL-2.0-or-later | third_party/mingw-w64-ucrt-x86_64-zstd/ | libzstd.dll |
+| mingw-w64-ucrt-x86_64-zstd | 1.6.0-1 | BSD-3-Clause OR GPL-2.0-or-later | third_party/mingw-w64-ucrt-x86_64-zstd/ | libzstd.dll |
 
 ## Corresponding source
 
@@ -96,28 +96,28 @@ corresponding source of these packages on request: open an issue in the reposito
 | mingw-w64-brotli | 1.2.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-brotli-1.2.1-1.src.tar.zst |
 | mingw-w64-bzip2 | 1.0.8-4 | https://repo.msys2.org/mingw/sources/mingw-w64-bzip2-1.0.8-4.src.tar.zst |
 | mingw-w64-cairo | 1.18.6-2 | https://repo.msys2.org/mingw/sources/mingw-w64-cairo-1.18.6-2.src.tar.zst |
-| mingw-w64-expat | 2.10.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-expat-2.10.0-1.src.tar.zst |
+| mingw-w64-expat | 2.11.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-expat-2.11.0-1.src.tar.zst |
 | mingw-w64-fontconfig | 2.18.4-1 | https://repo.msys2.org/mingw/sources/mingw-w64-fontconfig-2.18.4-1.src.tar.zst |
 | mingw-w64-freetype | 2.15.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-freetype-2.15.0-1.src.tar.zst |
 | mingw-w64-fribidi | 1.0.18-1 | https://repo.msys2.org/mingw/sources/mingw-w64-fribidi-1.0.18-1.src.tar.zst |
 | mingw-w64-gcc | 16.2.0-7 | https://repo.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-7.src.tar.zst |
 | mingw-w64-gdk-pixbuf2 | 2.44.8-1 | https://repo.msys2.org/mingw/sources/mingw-w64-gdk-pixbuf2-2.44.8-1.src.tar.zst |
 | mingw-w64-gettext | 1.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-gettext-1.0-1.src.tar.zst |
-| mingw-w64-glib2 | 2.90.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-glib2-2.90.1-1.src.tar.zst |
+| mingw-w64-glib2 | 2.90.2-1 | https://repo.msys2.org/mingw/sources/mingw-w64-glib2-2.90.2-1.src.tar.zst |
 | mingw-w64-gobject-introspection | 1.86.0-4 | https://repo.msys2.org/mingw/sources/mingw-w64-gobject-introspection-1.86.0-4.src.tar.zst |
 | mingw-w64-graphene | 1.10.8-3 | https://repo.msys2.org/mingw/sources/mingw-w64-graphene-1.10.8-3.src.tar.zst |
 | mingw-w64-graphite2 | 1.3.15-1 | https://repo.msys2.org/mingw/sources/mingw-w64-graphite2-1.3.15-1.src.tar.zst |
 | mingw-w64-gst-plugins-bad | 1.28.9-2 | https://repo.msys2.org/mingw/sources/mingw-w64-gst-plugins-bad-1.28.9-2.src.tar.zst |
 | mingw-w64-gst-plugins-base | 1.28.9-1 | https://repo.msys2.org/mingw/sources/mingw-w64-gst-plugins-base-1.28.9-1.src.tar.zst |
 | mingw-w64-gstreamer | 1.28.9-1 | https://repo.msys2.org/mingw/sources/mingw-w64-gstreamer-1.28.9-1.src.tar.zst |
-| mingw-w64-gtk4 | 4.24.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-gtk4-4.24.1-1.src.tar.zst |
+| mingw-w64-gtk4 | 4.24.2-1 | https://repo.msys2.org/mingw/sources/mingw-w64-gtk4-4.24.2-1.src.tar.zst |
 | mingw-w64-harfbuzz | 15.2.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-harfbuzz-15.2.0-1.src.tar.zst |
 | mingw-w64-jbigkit | 2.1-6 | https://repo.msys2.org/mingw/sources/mingw-w64-jbigkit-2.1-6.src.tar.zst |
 | mingw-w64-lerc | 4.1.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-lerc-4.1.1-1.src.tar.zst |
 | mingw-w64-libdatrie | 0.2.14-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libdatrie-0.2.14-1.src.tar.zst |
 | mingw-w64-libdeflate | 1.26-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libdeflate-1.26-1.src.tar.zst |
 | mingw-w64-libepoxy | 1.5.10-7 | https://repo.msys2.org/mingw/sources/mingw-w64-libepoxy-1.5.10-7.src.tar.zst |
-| mingw-w64-libffi | 3.8.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.1-1.src.tar.zst |
+| mingw-w64-libffi | 3.8.2-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.2-1.src.tar.zst |
 | mingw-w64-libiconv | 1.19.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libiconv-1.19.1-1.src.tar.zst |
 | mingw-w64-libjpeg-turbo | 3.2.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libjpeg-turbo-3.2.1-1.src.tar.zst |
 | mingw-w64-libpng | 1.6.59-2 | https://repo.msys2.org/mingw/sources/mingw-w64-libpng-1.6.59-2.src.tar.zst |
@@ -134,7 +134,7 @@ corresponding source of these packages on request: open an issue in the reposito
 | mingw-w64-pygobject | 3.58.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-pygobject-3.58.1-1.src.tar.zst |
 | mingw-w64-python | 3.14.10-4 | https://repo.msys2.org/mingw/sources/mingw-w64-python-3.14.10-4.src.tar.zst |
 | mingw-w64-vulkan-loader | 1~1.4.363.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-vulkan-loader-1~1.4.363.0-1.src.tar.zst |
-| mingw-w64-winpthreads | 14.0.0.r598.ge3d18511f-1 | https://repo.msys2.org/mingw/sources/mingw-w64-winpthreads-14.0.0.r598.ge3d18511f-1.src.tar.zst |
+| mingw-w64-winpthreads | 14.0.0.r757.g7dceb7d77-1 | https://repo.msys2.org/mingw/sources/mingw-w64-winpthreads-14.0.0.r757.g7dceb7d77-1.src.tar.zst |
 | mingw-w64-xz | 5.8.4-1 | https://repo.msys2.org/mingw/sources/mingw-w64-xz-5.8.4-1.src.tar.zst |
 | mingw-w64-zlib | 1.4-2 | https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst |
-| mingw-w64-zstd | 1.5.7-2 | https://repo.msys2.org/mingw/sources/mingw-w64-zstd-1.5.7-2.src.tar.zst |
+| mingw-w64-zstd | 1.6.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-zstd-1.6.0-1.src.tar.zst |
