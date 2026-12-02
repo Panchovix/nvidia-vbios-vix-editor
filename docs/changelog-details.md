@@ -3,6 +3,19 @@
 What each change does, where it applies, what was tested and its risks. CHANGELOG.md lists the same
 changes, one line each, in the same order.
 
+## 0.1.51
+
+- **RTX 30: NVVDD output power threshold field.** Row 16 of the Ampere power table, a class-5 (hardware threshold)
+  row on the NVVDD output power channel 18, can slow the core clock well below the set clock at a low temperature,
+  reported as HW slowdown / HW thermal rather than a power limit. SkatterBencher traced it on an RTX 3050 (GA106,
+  37.5 W stock) and raised it through another override tool: the slowdown went from 78 % of a FurMark run at stock to
+  21 % at 45 W and 1 % at 50 W (about +33 % median effective clock), but at 50 W the GPU dropped off the bus in 2 of 4
+  runs, so the row may protect the core VRM. Every Ampere image but the RTX 3090 Ti (row 16 class 0 there) now gets
+  **NVVDD output power threshold** and its ceiling, opt-in and experimental, as on Ada. Row 17 on the same channel
+  (threshold index 7) stays without a field and does not block it: that RTX 3050 ran above it once row 16 was raised.
+  Credit to SkatterBencher for the finding and the measurements. Tested offline on the 40 Ampere images of the corpus.
+  Not tested with this editor on hardware.
+
 ## 0.1.50
 
 - **RTX PRO 4500 Blackwell: 12 V input current and output OCP fields.** The editor only showed row 9 of this card

@@ -3,6 +3,10 @@
 One line per change. What each change does, where it applies and what was tested is in the
 [changelog details](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/docs/changelog-details.md).
 
+## 0.1.51
+
+- RTX 30: NVVDD output power threshold field (row 16), found by SkatterBencher on an RTX 3050.
+
 ## 0.1.50
 
 - RTX PRO 4500 Blackwell: 12 V input current and NVVDD/MSVDD output OCP fields.

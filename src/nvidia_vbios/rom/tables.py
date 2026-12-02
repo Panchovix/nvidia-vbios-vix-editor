@@ -564,7 +564,8 @@ class TableRom:
         4 mW) and connector_current (class 5 mA) on the external connector channels
         (AMPERE_CONNECTOR_RAILS); Ampere only: input_current (class 5 mA) on the 12 V
         input channel, rail 0xe0, nvvdd_current (class 0 mA) on an NVVDD output
-        channel (class 1, rail 1), and connector_sum (class 4 mW) on a class-2 channel
+        channel (class 1, rail 1), nvvdd_power (class 5 mW) on an NVVDD channel with
+        sensor byte 14 = 5 (channel 18: rows 16 and 17), and connector_sum (class 4 mW) on a class-2 channel
         that adds at least two distinct connector channels and nothing else, each with
         weight 1.0 (relationships() gives the entry layout; the sum reads rail 0xe0 or
         0xe4, so it is identified by its members, not by its rail), with the 12 V bytes
@@ -584,12 +585,13 @@ class TableRom:
         """
         turing = self.family == 'turing'
         if self.family not in ('ampere', 'turing') or role in (
-                ('nvvdd_current', 'input_current', 'connector_sum') if turing else
+                ('nvvdd_current', 'nvvdd_power', 'input_current', 'connector_sum') if turing else
                 ('nvvdd_current_limit', 'nvvdd_threshold')):
             return []
         cls, units = {'slot_power': (4, 'mW'), 'slot_current': (5, 'mA'), 'input_current': (5, 'mA'),
                       'connector_power': (4, 'mW'), 'connector_current': (5, 'mA'), 'connector_sum': (4, 'mW'),
-                      'nvvdd_current': (0, 'mA'), 'nvvdd_current_limit': (10, 'mA'), 'nvvdd_threshold': (5, 'mA')}[role]
+                      'nvvdd_current': (0, 'mA'), 'nvvdd_power': (5, 'mW'), 'nvvdd_current_limit': (10, 'mA'),
+                      'nvvdd_threshold': (5, 'mA')}[role]
         rows, size = self.power_rows(), self.power_entry_size
         count = self.blob[self.pointer('P', 0x3C) + 3]
 
@@ -599,7 +601,7 @@ class TableRom:
                 return 1 if e[:2] == b'\x01\x01' else None
             if role == 'nvvdd_current_limit':
                 return 1 if e == NVVDD_CURRENT_CHANNEL[:len(e)] else None
-            if role == 'nvvdd_threshold':
+            if role in ('nvvdd_threshold', 'nvvdd_power'):
                 return 1 if e[:2] == b'\x01\x01' and e[14] == 5 else None
             parameters = e[8:10] + e[14:15] if turing and e[1] in AMPERE_CONNECTOR_RAILS else e[8:15]
             if e[0] != 5 or e[2:8] != CHANNEL_12V or any(parameters) or any(e[16:]) or (e[1] == 0xFF and e[15]):
@@ -607,7 +609,8 @@ class TableRom:
             return e[1]
         wanted = {'slot_power': (0xFF,), 'slot_current': (0xFF,), 'input_current': (0xE0,),
                   'connector_power': AMPERE_CONNECTOR_RAILS, 'connector_current': AMPERE_CONNECTOR_RAILS,
-                  'nvvdd_current': (1,), 'nvvdd_current_limit': (1,), 'nvvdd_threshold': (1,)}.get(role)
+                  'nvvdd_current': (1,), 'nvvdd_power': (1,), 'nvvdd_current_limit': (1,),
+                  'nvvdd_threshold': (1,)}.get(role)
 
         def match(index):
             if role != 'connector_sum':

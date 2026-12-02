@@ -2858,8 +2858,9 @@ AMPERE_NVVDD_CURRENT_EVIDENCE = [
                      'policy over them); on the RTX 2000 Ada, RTX 4000 Ada and RTX 4000 Ada SFF row 12 is class 0 '
                      'with unused entries, which may be why row 13 is absent from the RTX 2000 Ada runtime list; '
                      'rows 16 and 17 read the other NVVDD channel 18 (sensor byte 14 = 5; class 5 mW, the hardware '
-                     'threshold class, or class 0 on the RTX 3090 Ti row 16 and the RTX A2000 row 17; 12.5-250 W; '
-                     'meaning unknown)'),
+                     'threshold class, or class 0 on the RTX 3090 Ti row 16 and the RTX A2000 row 17; 12.5-250 W); '
+                     'row 16 is the NVVDD output power threshold (nvvdd_power_threshold_*_w), row 17 has no known '
+                     'meaning'),
     {'kind': 'owner-report', 'set_tested': False,
      'source': 'RTX 3050 Ti Laptop GPU owner (10de:25a0, 50 W rated / 55 W maximum stock image, not in the corpus), '
                'loader',
@@ -2881,6 +2882,72 @@ ADA_NVVDD_CURRENT_EVIDENCE = [
                      'while it turns rows 6, 9, 10 and 16 from class 4 or 5 into class 0 instead of raising them'),
     dict(ADA_RUNTIME_EVIDENCE, observation='row 13 is absent from the runtime policy list (mask 0x1c13f), on an image '
                                            'whose row 12 is class 0')]
+
+
+AMPERE_NVVDD_POWER_EVIDENCE = [
+    dict(AMPERE_STRUCTURAL_EVIDENCE, source='Ampere VBIOS corpus, 40 GA102-GA107 images',
+         format='Ampere power row class 5 (hardware threshold) mW with parameter byte 0 (threshold index) = 0 on the '
+                'NVVDD output power channel (class 1, rail 1, sensor byte 14 = 5; channel 18)',
+         observation='row 16 on every corpus image but the RTX 3090 Ti, whose row 16 is class 0 (no field there); '
+                     '18.75-250 W rated (RTX 3050 GA106 37.5 W, RTX 3080 93.75 W, RTX A40 and the GA103 RTX 3060 Ti '
+                     '250 W), maxima up to 125 W above rated (RTX A1000 18.75/125 W); the same class, unit and '
+                     'channel as the GET-reviewed Ada row (RTX 2000 Ada policy 16, CONTROL current = rated); row 17 '
+                     'reads the same channel with parameter byte 0 = 7 (class 5 mW, or class 0 on the RTX A2000 '
+                     'images) and is never the field'),
+    {'kind': 'owner-report', 'set_tested': True,
+     'source': 'SkatterBencher RTX 3050 findings (github.com/SkatterBencher/rtx3050-tool, docs/findings.md); EVGA '
+               'GeForce RTX 3050 XC GAMING (GA106, 10de:2507, 94.06.37.00.ED), driver 621.40, rated and maximum '
+               'written together through another BIOS override tool (not this editor or loader)',
+     'observation': 'stock 37.5 W: the core clock dropped to about 2/3 of the set clock under load, reported as HW '
+                    'slowdown / HW thermal at 56 C or less; FurMark 2 1080p median effective clock 1442 / 1534 / 1578 '
+                    '/ 1722 / 1895 / 2036 MHz of about 2047 MHz set at 34 / 37.5 / 40 / 42.5 / 45 / 50 W (HW slowdown '
+                    'share 86.5 % at 34 W, 78.4 % at stock, 20.8 % at 45 W, 0.8 % at 50 W); channel 18 median 40.5 W '
+                    'at 50 W, above row 17 (32.5 W), which did not bind; at 50 W the GPU dropped off the bus in 2 of '
+                    '4 runs with no regulator fault flag (45 W and below passed): the row may protect the core VRM'}]
+
+
+def ampere_nvvdd_power(parser):
+    """The Ampere NVVDD output power hardware threshold (TableRom.ampere_policies 'nvvdd_power' with threshold index
+    0, parameter byte 0: row 16), or None. Class-5 mW rows on that channel with another threshold index (row 17,
+    index 7) are moved from same_channel_rows to other_thresholds: they neither take the field nor block it (one RTX
+    3050 ran above its row 17 without a slowdown once row 16 was raised). A second index-0 row keeps both values
+    read-only: the first such row takes the field and names it."""
+    items = [i for i in parser.ampere_policies('nvvdd_power') if parser.blob[i['offset'] + 14] == 0]
+    if not items:
+        return None
+    item = items[0]
+    return dict(item, same_channel_rows=[o for o in item['same_channel_rows'] if o['parameter_byte_0'] == 0],
+                other_thresholds=[o for o in item['same_channel_rows'] if o['parameter_byte_0'] != 0])
+
+
+def ampere_nvvdd_power_threshold(image, parser):
+    """Opt-in NVVDD output power hardware threshold of an Ampere image (row 16; see ampere_nvvdd_power)."""
+    item = ampere_nvvdd_power(parser)
+    if item is None:
+        return []
+    others = item.pop('other_thresholds')
+    note = ''.join(f"; row {o['row']} is another class-5 mW row on this channel (threshold index "
+                   f"{o['parameter_byte_0']}, {o['default_raw'] / 1000:g} W rated, {o['maximum_raw'] / 1000:g} W "
+                   'maximum; meaning unknown, no field): it is not counted as a second limit, since one RTX 3050 ran '
+                   'above its value without a slowdown once this row was raised' for o in others)
+    extra = dict(other_threshold_rows=[{'row': o['row'], 'parameter_byte_0': o['parameter_byte_0'],
+                                        'minimum': o['minimum_raw'], 'rated': o['default_raw'],
+                                        'maximum': o['maximum_raw'], 'units': o['units']} for o in others]
+                 ) if others else {}
+    test = ('one RTX 3050 (GA106, 37.5 W stock) slowed its core clock to about 2/3 at this threshold, reported as HW '
+            'slowdown / HW thermal at low temperature; with rated and maximum raised together through another '
+            'override tool the slowdown went from 78 % of a FurMark run to 21 % at 45 W, and at 50 W the GPU dropped '
+            'off the bus in 2 of 4 runs, so it may protect the core VRM; not tested with this editor')
+    return ada_policy_fields(
+        image, parser, [item], ('nvvdd_power_threshold_max_w', 'nvvdd_power_threshold_rated_w'),
+        ('NVVDD output power threshold ceiling', 'NVVDD output power threshold (rated)'),
+        group='nvvdd-power-threshold', opt_in=True, threshold_index=0, evidence=AMPERE_NVVDD_POWER_EVIDENCE, **extra,
+        reasons=(f"experimental, opt-in: ceiling of the NVVDD output power hardware threshold (row {item['row']}, "
+                 'class 5 mW on NVVDD channel ' f"{item['channel_index']}, threshold index 0); raise it with the rated "
+                 'value; ' + test + note + '; stored value, not a hardware-safe rating',
+                 f"experimental, opt-in: NVVDD output power hardware threshold (row {item['row']}, class 5 mW on "
+                 f"NVVDD channel {item['channel_index']}, threshold index 0); a trip shows as a hardware slowdown, "
+                 'not as a power limit; ' + test + note + '; stored value, not a hardware-safe rating'))
 
 
 def ampere_unlimited(row):
@@ -2922,14 +2989,18 @@ def ampere_nvvdd_current(image, parser):
         'effect') if rivals else None
     note = ''.join(f"; row {o['row']} on the same channel holds that value as rated and maximum and is not counted "
                    'as a second limit' for o in unlimited)
+    threshold = ampere_nvvdd_power(parser)
+    threshold = threshold and threshold['row']
     note += ''.join(f"; row {o['row']} is a class-{o['class']} {o['units']} row on "
                     f"{'this' if o['power_channel'] == item['channel_index'] else 'another'} NVVDD channel "
                     f"({o['power_channel']}; {amount(o['rated'], o['units'])} rated, "
-                    f"{amount(o['maximum'], o['units'])} maximum; "
-                    f"{'a hardware threshold, ' if o['class'] == 5 else ''}meaning unknown, no field) and may bind "
-                    'first' for o in others)
+                    f"{amount(o['maximum'], o['units'])} maximum; " +
+                    ('the NVVDD output power hardware threshold, nvvdd_power_threshold_rated_w' if o['row'] == threshold
+                     else f"{'a hardware threshold, ' if o['class'] == 5 else ''}meaning unknown, no field") +
+                    ') and may bind first' for o in others)
     if any(o['class'] == 5 for o in others):
-        note += '; a hardware threshold that trips would show as a hardware slowdown, not as a power limit (inferred)'
+        note += ('; a hardware threshold that trips shows as a hardware slowdown (HW slowdown / HW thermal), not as a '
+                 'power limit (seen on one RTX 3050 with row 16)')
     limit = ('whether the firmware enforces it is unproven on Ampere; it likely protects the core VRM, which was '
              'sized for the stock value; not hardware-tested; once it is raised, the read-only reliability voltage '
              'ceiling (nvvdd_rel_max_mv) may be the next limit; values stay below 5001 A, the no-limit value of '
@@ -3567,12 +3638,14 @@ def power_thresholds(image, parser):
     (row 16, class 5 mW on the NVVDD power sensor). Their rated value is the
     enforced threshold there (CONTROL current = rated). Ampere and Turing: the
     slot current row by channel (ampere_policies) and the connector current
-    thresholds (connector_currents).
+    thresholds (connector_currents); Ampere also the NVVDD output power
+    threshold (ampere_nvvdd_power_threshold).
     """
     if ampere(parser) or turing(parser):
         slot = ampere_policy(parser, 'slot_current')
+        nvvdd = ampere_nvvdd_power_threshold(image, parser) if ampere(parser) else []
         if slot is None:
-            return connector_currents(image, parser)
+            return connector_currents(image, parser) + nvvdd
         return ada_policy_fields(
             image, parser, [slot], ('slot_current_threshold_max_ma', 'slot_current_threshold_rated_ma'),
             ('PCIe slot current threshold ceiling', 'PCIe slot current threshold (rated)'),
@@ -3584,7 +3657,7 @@ def power_thresholds(image, parser):
                      'experimental, opt-in: slot 12 V current hardware threshold; enforced from boot on the RTX 2000 '
                      'Ada' + ('; ' + TURING_UNTESTED if turing(parser) else ', no Ampere reading; not hardware-tested') +
                      '; raising it exceeds the PCIe CEM slot rating on a slot-powered board')) + connector_currents(
-            image, parser)
+            image, parser) + nvvdd
     if not ada(parser):
         return []
     result = []

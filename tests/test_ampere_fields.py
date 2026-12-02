@@ -59,6 +59,7 @@ def connector_currents(count):
 
 
 NVVDD_OCP = ['nvvdd_output_ocp_max_ma', 'nvvdd_output_ocp_rated_ma']
+NVVDD_POWER = ['nvvdd_power_threshold_max_w', 'nvvdd_power_threshold_rated_w']
 
 
 def nvvdd_rows(blob, row18=(1, 5001000, 5001000), row18_class=0x10):
@@ -461,10 +462,10 @@ class AmperePowerTests(unittest.TestCase):
                 self.assertIn('row 18 on the same channel holds that value as rated and maximum and is not counted '
                               'as a second limit', field['reason'])
                 self.assertIn('row 16 is a class-5 mW row on another NVVDD channel (18; 18.75 W rated, 18.75 W '
-                              'maximum; a hardware threshold, meaning unknown, no field) and may bind first',
-                              field['reason'])
-                self.assertIn('a hardware threshold that trips would show as a hardware slowdown, not as a power '
-                              'limit', field['reason'])
+                              'maximum; the NVVDD output power hardware threshold, nvvdd_power_threshold_rated_w) and '
+                              'may bind first', field['reason'])
+                self.assertIn('a hardware threshold that trips shows as a hardware slowdown (HW slowdown / HW '
+                              'thermal), not as a power limit', field['reason'])
                 self.assertIn('row 17 is a class-5 mW row on another NVVDD channel (18; 12.5 W rated, 12.5 W '
                               'maximum', field['reason'])
                 self.assertNotIn('row 12', field['reason'])
@@ -490,6 +491,58 @@ class AmperePowerTests(unittest.TestCase):
         self.assertTrue(other['nvvdd_output_ocp_rated_ma']['editable'])
         self.assertIn('row 18 is a class-1 mA row on this NVVDD channel (19; 300 A rated, 300 A maximum',
                       other['nvvdd_output_ocp_rated_ma']['reason'])
+
+    def test_nvvdd_power_threshold_is_row_16_and_row_17_does_not_block_it(self):
+        # Rows 16 (threshold index 0, 18.75 W) and 17 (index 7, 12.5 W) on NVVDD channel 18, as on the RTX 3050 Ti
+        # Laptop GPU stock image.
+        image = from_bytes(nvvdd_rows(self.image.blob))
+        parser, rows = backend(image), backend(image).power_rows()
+        fields = descriptors(image)
+        for key in NVVDD_POWER:
+            with self.subTest(key=key):
+                field = fields[key]
+                self.assertEqual((field['current'], field['editable'], field['opt_in'], field['experimental']),
+                                 (18.75, True, True, True))
+                self.assertEqual((field['policy_indices'], field['power_channel'], field['policy_class'],
+                                  field['threshold_index']), ([16], 18, 'hardware-threshold', 0))
+                self.assertNotIn('same_channel_rows', field)
+                self.assertEqual(field['other_threshold_rows'], [{'row': 17, 'parameter_byte_0': 7, 'minimum': 1,
+                                                                  'rated': 12500, 'maximum': 12500, 'units': 'mW'}])
+                self.assertIn('row 17 is another class-5 mW row on this channel (threshold index 7, 12.5 W rated, '
+                              '12.5 W maximum; meaning unknown, no field): it is not counted as a second limit',
+                              field['reason'])
+                self.assertIn('2 of 4 runs', field['reason'])
+                self.assertIn('not tested with this editor', field['reason'])
+        self.assertEqual([e['kind'] for e in fields['nvvdd_power_threshold_rated_w']['evidence']],
+                         ['structural-row-comparison', 'owner-report'])
+        # The 28.125 W of the 80 W RTX 3050 Ti Laptop GPU image, rated and maximum: row 16 only, every chain.
+        changes = {k: Decimal('28.125') for k in NVVDD_POWER}
+        result = edit(image, changes)
+        self.assertTrue(result.manifest['integrity']['valid'])
+        after = backend(result.image).power_rows()
+        self.assertEqual((after[16]['minimum_raw'], after[16]['default_raw'], after[16]['maximum_raw']),
+                         (1000, 28125, 28125))
+        self.assertEqual([r for i, r in enumerate(after) if i != 16], [r for i, r in enumerate(rows) if i != 16])
+        changed_bytes_within(self, image, result,
+                             [at for o in (6, 10) for at in parser.copy_offsets(rows[16]['offset'] + o, 4)])
+        self.assertEqual(edit(result.image, {k: Decimal('18.75') for k in NVVDD_POWER}).blob, image.blob)
+        # The rated value stays at most the ceiling.
+        with self.assertRaises(VbiosError):
+            edit(image, {'nvvdd_power_threshold_rated_w': 30})
+        # A second index-0 row on the channel: which one binds is unknown, both values read-only.
+        second = descriptors(from_bytes(patched(image.blob, rows[17]['offset'] + 14, b'\x00')))
+        for key in NVVDD_POWER:
+            self.assertFalse(second[key]['editable'])
+            self.assertEqual([o['row'] for o in second[key]['same_channel_rows']], [17])
+            self.assertIn('is another hardware threshold of the same class and unit on this power channel',
+                          second[key]['reason'])
+            self.assertNotIn('other_threshold_rows', second[key])
+        # Row 16 as class 0 (the RTX 3090 Ti) or on another threshold index: no field; row 17 never takes it.
+        for at, data in ((0, b'\x00'), (14, b'\x03')):
+            with self.subTest(byte=at):
+                self.assertFalse(set(NVVDD_POWER) & set(descriptors(from_bytes(patched(image.blob,
+                                                                                         rows[16]['offset'] + at,
+                                                                                         data)))))
 
     def test_a_second_real_limit_on_the_nvvdd_current_channel_keeps_both_values_read_only(self):
         # Row 18 as a class-0 mA row on channel 19 with a real value: which row binds is unknown.

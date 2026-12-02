@@ -114,7 +114,7 @@ The minimum editable OCP maximum is its unchanged factory rated/default value.
 | `*_output_ocp_rated_ma` | Reviewed output-OCP rated value, enforced from boot | Experimental, reviewed Blackwell rows13/14, also on the GB20x notebook layout; NVVDD row 13 on single-rail images, also on the notebook layout with the single-rail table (RTX 5050 Laptop GPU); Turing, Ampere and Ada NVVDD row 13 (opt-in) |
 | `slot_power_rated_w`, `slot_power_max_w` | PCIe slot power policy: row 19 (SFF), row 18 (5060 Ti), Ada and Ampere row 5, Turing row 3 | Reviewed row shapes only; [tested on hardware](#fields-tested-on-hardware) on GB20x, Ada and Ampere, experimental on Turing |
 | `connector_N_power_rated/max_w`, `connector_N_current_threshold_rated/max_ma` | Power policy and current hardware threshold of external 12 V connector sense channel N, numbered in power-row order; on Ada and GB20x the power policy of the auxiliary power connector input | Experimental except the Turing power policies ([tested on hardware](#fields-tested-on-hardware)): Ampere and Turing, current thresholds opt-in; Ada and GB20x (power only, opt-in), reviewed row shapes on the connector input channel |
-| `slot_current_threshold_rated/max_ma`, `nvvdd_power_threshold_rated/max_w` | Hardware-threshold policies (slot 12 V current; Ada NVVDD output power) | Experimental, opt-in; slot current on Ada, Ampere and Turing, NVVDD power on Ada only |
+| `slot_current_threshold_rated/max_ma`, `nvvdd_power_threshold_rated/max_w` | Hardware-threshold policies (slot 12 V current; Ada NVVDD output power) | Experimental, opt-in; slot current on Ada, Ampere and Turing, NVVDD power on Ada and Ampere |
 | `notebook_base_tgp_w` | Row 2 +73 of the GB20x notebook layout, the base TGP that Dynamic Boost adds its boost to (as one RTX 5090 Laptop GPU behaved) | Opt-in (hidden in the GUI by default), GB20x notebook layout only; tested on hardware on one RTX 5090 Laptop GPU, so not experimental, where it raised the running limit only together with `power_default_w` and `power_max_w`; an edited value stays between `power_default_w` and `power_max_w`, which it does not bound |
 | `runtime_power_limit_unlock` | TGP index of the power table header (3x byte 10, GB20x byte 22): 1 names the TGP row (row 2) there, 0 leaves it empty (`0xff`), as the laptop images ship, where current drivers refuse runtime power limit changes | Opt-in (hidden in the GUI by default), Turing (not experimental), Ampere and GB20x (experimental) notebook headers, not Ada; 0 gives back the stock bytes; hardware-tested on one RTX 2070 Laptop GPU (Turing, Windows) with the limits at stock, not on Ampere or GB20x; see [Runtime power limit switch](#runtime-power-limit-switch-runtime_power_limit_unlock-opt-in) |
 | `input_current_rated_ma`, `input_current_max_ma` | 12 V board input-current policy, row 9 (Ada: thresholds 0/1, rows 9/10) | Reviewed row shapes; [tested on hardware](#fields-tested-on-hardware) on GB20x (experimental when bound to an override profile) and, the ceiling only, on Ada; experimental on Ampere and for the Ada rated value |
@@ -3093,6 +3093,7 @@ byte 15:
 | `input_current_rated_ma`, `_max_ma` (opt-in) | class 5 mA on the 12 V input channel, rail 0xe0 | Every such row written together (two on the RTX 3090 Ti) |
 | `connector_N_current_threshold_rated_ma`, `_max_ma` (opt-in) | class 5 mA on the channel of connector N | Rows 9 and 10 (threshold index 1 and 2 in parameter byte 0); 13-22.75 A rated, 13-32 A maximum; a field only where the channel carries one connector power row and one such row (none on the 3-connector RTX 3080 Ti channel 7, the RTX 3070 0xfc channel and the laptops) |
 | `nvvdd_output_ocp_rated_ma`, `_max_ma` (opt-in) | 13: class 0 mA on the NVVDD output current channel 19 (class 1, rail 1, sensor byte 14 = 6), the lowest such row | 54-445 A rated on the 40 corpus images (45 A on the reported RTX 3050 Ti Laptop image); values stay below 5001 A; see [NVVDD output current limit](#ampere-nvvdd-output-current-limit-nvvdd_output_ocp_rated_ma-nvvdd_output_ocp_max_ma-opt-in) |
+| `nvvdd_power_threshold_rated_w`, `_max_w` (opt-in) | 16: class 5 mW with threshold index 0 (parameter byte 0) on the NVVDD output power channel 18 (class 1, rail 1, sensor byte 14 = 5) | 18.75-250 W rated on every corpus image but the RTX 3090 Ti, whose row 16 is class 0; row 17 on that channel (threshold index 7) has no field and does not block it; see [NVVDD output power threshold](#ampere-nvvdd-output-power-threshold-nvvdd_power_threshold_rated_w-nvvdd_power_threshold_max_w-opt-in) |
 
 With the slot policy, the connector-channel policies probably cap the board power
 below a TGP raised past their sum (inferred, untested). A class-2 power channel sums
@@ -3114,11 +3115,57 @@ but holds 0x11c7 in bytes 6..7), and exactly one row reads it, that row is the
 `connector_sum_power_*_w` field, and the connector reasons and the GUI connector
 rows name it; any other sum row stays without a field. The same-channel rule of
 Ada applies, and rows must keep minimum <= rated <= maximum.
-Not exposed: the two rows on the NVVDD
-power channel (12.5-250 W, mostly class 5; some above the TGP, as on the GA103
-RTX 3060 Ti and the RTX 3070 Ti Laptop; class 0 on the RTX 3090 Ti, row 16, and
-the A2000, row 17; meaning unknown; the NVVDD output current reasons name them),
-the MSVDD output-current row of the two-rail boards and the laptop rows.
+Not exposed: row 17 on the NVVDD power
+channel (threshold index 7; 12.5-250 W, class 5, or class 0 on the RTX A2000
+images; some above the TGP, as on the RTX 3070 Ti Laptop; meaning unknown; the
+NVVDD output current and power threshold reasons name it), row 16 where it is class
+0 (RTX 3090 Ti), the MSVDD output-current row of the two-rail boards and the laptop
+rows.
+
+### Ampere NVVDD output power threshold (`nvvdd_power_threshold_rated_w`, `nvvdd_power_threshold_max_w`, opt-in)
+
+Row 16 is a class-5 mW row (the hardware-threshold class) with threshold index 0 in
+parameter byte 0 on the NVVDD output power channel 18 (class 1, rail 1, sensor byte
+14 = 5) on every Ampere image but the RTX 3090 Ti, whose row 16 is class 0. It has
+the class, unit and channel of the Ada row behind `nvvdd_power_threshold_*_w`, whose
+rated value the RTX 2000 Ada enforces from boot (saved GET: CONTROL current =
+rated). Stored values: 18.75 W (RTX 2050, RTX A1000) to 250 W (RTX A40, GA103 RTX
+3060 Ti) rated; 37.5 W on the RTX 3050 GA106, 93.75 W on the RTX 3080 and 3090. Most
+images store the same maximum; the RTX 3060 Ti, 3070, 3080 Ti FE and 3090 store a
+higher one (92.8-107 W) and the RTX A1000 125 W. The fields are opt-in, labeled
+"threshold", and write rated and maximum of row 16 in every chain; the rated value
+stays at most the ceiling.
+
+Row 17 reads the same channel with threshold index 7 (class 5 mW, or class 0 on the
+RTX A2000 images). It is not counted as a second limit: on the RTX 3050 below it ran
+above its 32.5 W once row 16 was raised, without a slowdown. A second index-0 row on
+the channel would keep both values read-only (`same_channel_rows`); row 17 is listed
+in `other_threshold_rows` instead.
+
+**Hardware report (not with this editor).** SkatterBencher's findings on an EVGA
+GeForce RTX 3050 XC GAMING (GA106, 10de:2507, 94.06.37.00.ED, driver 621.40;
+[rtx3050-tool](https://github.com/SkatterBencher/rtx3050-tool), `docs/findings.md`):
+at the stock 37.5 W the core clock dropped to about 2/3 of the set clock under
+load, reported as HW slowdown / HW thermal at 56 °C or less. Row 16 rated and
+maximum were written together through another BIOS override tool. FurMark 2 1080p,
+one run per value:
+
+| Row 16 | Score | Effective / set clock | HW slowdown share | Channel 18 median |
+| --- | --- | --- | --- | --- |
+| 34 W | 4219 | 1442 / 2032 MHz | 86.5 % | 33.0 W |
+| 37.5 W (stock) | 4408 | 1534 / 2047 MHz | 78.4 % | 33.9 W |
+| 40 W | 4534 | 1578 / 2047 MHz | 67.2 % | 35.3 W |
+| 42.5 W | 4787 | 1722 / 2047 MHz | 49.5 % | 37.2 W |
+| 45 W | 5055 | 1895 / 2047 MHz | 20.8 % | 38.6 W |
+| 50 W | 5197 | 2036 / 2047 MHz | 0.8 % | 40.5 W |
+
+At 50 W the GPU dropped off the bus in 2 of 4 runs, with no regulator fault flag;
+every run from 34 to 45 W passed. The row may protect the core VRM (the failures fit
+that but do not prove it). What channel 18 measures is not established (about a
+quarter of channel 19 under compute loads). A trip shows as a hardware slowdown,
+not as a power limit, so a card that stops below its set clock at a low temperature
+with HW slowdown flagged may be hitting this row. Raise it in small steps and test
+stability; the stored value is not a hardware-safe rating.
 
 ### Ampere NVVDD output current limit (`nvvdd_output_ocp_rated_ma`, `nvvdd_output_ocp_max_ma`, opt-in)
 
@@ -3162,9 +3209,10 @@ lose its field.
 
 **Rows that may bind first.** Rows 16 and 17 read the other NVVDD channel 18 (sensor
 byte 14 = 5; class 5 mW, or class 0 on the RTX 3090 Ti row 16 and the RTX A2000 row
-17; meaning unknown). Class 5 is the hardware-threshold class, as for the Ada row of
-the same shape (`nvvdd_power_threshold_*_w`), so a trip there would show as a hardware
-slowdown rather than a power limit (inferred). The reasons and `other_nvvdd_rows` name
+17). Class 5 is the hardware-threshold class: row 16 is the NVVDD output power
+threshold (`nvvdd_power_threshold_*_w`, see above), whose trip shows as a hardware
+slowdown rather than a power limit (seen on one RTX 3050); row 17 has no known
+meaning. The reasons and `other_nvvdd_rows` name
 these other rows on an NVVDD channel; they have no field and may bind first.
 Same-channel limits and no-limit rows are listed apart (`same_channel_rows`,
 `unlimited_rows`). Once row 13 is raised, the reliability voltage ceiling
