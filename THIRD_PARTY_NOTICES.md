@@ -49,7 +49,7 @@ nvgpu `bios.h` structure definitions (MIT). No NVIDIA source file is included.
 | mingw-w64-ucrt-x86_64-jbigkit | 2.1-6 | GPL-2.0 | third_party/mingw-w64-ucrt-x86_64-jbigkit/ | libjbig-0.dll |
 | mingw-w64-ucrt-x86_64-lerc | 4.1.1-1 | Apache-2.0 | third_party/mingw-w64-ucrt-x86_64-lerc/ | libLerc.dll |
 | mingw-w64-ucrt-x86_64-libdatrie | 0.2.14-1 | LGPL | third_party/mingw-w64-ucrt-x86_64-libdatrie/ | libdatrie-1.dll |
-| mingw-w64-ucrt-x86_64-libdeflate | 1.26-1 | MIT | third_party/mingw-w64-ucrt-x86_64-libdeflate/ | libdeflate.dll |
+| mingw-w64-ucrt-x86_64-libdeflate | 1.27-1 | MIT | third_party/mingw-w64-ucrt-x86_64-libdeflate/ | libdeflate.dll |
 | mingw-w64-ucrt-x86_64-libepoxy | 1.5.10-7 | MIT | third_party/mingw-w64-ucrt-x86_64-libepoxy/ | libepoxy-0.dll |
 | mingw-w64-ucrt-x86_64-libffi | 3.8.2-1 | MIT | third_party/mingw-w64-ucrt-x86_64-libffi/ | libffi-8.dll |
 | mingw-w64-ucrt-x86_64-libgcc | 16.2.0-7 | GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later | third_party/mingw-w64-ucrt-x86_64-libgcc/ | libgcc_s_seh-1.dll |
@@ -60,10 +60,10 @@ nvgpu `bios.h` structure definitions (MIT). No NVIDIA source file is included.
 | mingw-w64-ucrt-x86_64-libthai | 0.1.30-1 | LGPL-2.1-or-later | third_party/mingw-w64-ucrt-x86_64-libthai/ | libthai-0.dll |
 | mingw-w64-ucrt-x86_64-libtiff | 4.7.2-2 | MIT | third_party/mingw-w64-ucrt-x86_64-libtiff/ | libtiff-6.dll |
 | mingw-w64-ucrt-x86_64-libwebp | 1.6.0-1 | BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-libwebp/ | libsharpyuv-0.dll libwebp-7.dll |
-| mingw-w64-ucrt-x86_64-libwinpthread | 14.0.0.r757.g7dceb7d77-1 | MIT AND BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-libwinpthread/ | libwinpthread-1.dll |
+| mingw-w64-ucrt-x86_64-libwinpthread | 14.0.0.r770.g7e515116e-1 | MIT AND BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-libwinpthread/ | libwinpthread-1.dll |
 | mingw-w64-ucrt-x86_64-lzo2 | 2.10-3 | GPL-2.0-or-later | third_party/mingw-w64-ucrt-x86_64-lzo2/ | liblzo2-2.dll |
 | mingw-w64-ucrt-x86_64-mpdecimal | 4.0.1-3 | BSD-2-Clause | third_party/mingw-w64-ucrt-x86_64-mpdecimal/ | libmpdec-4.dll |
-| mingw-w64-ucrt-x86_64-openssl | 4.1.0-1 | Apache-2.0 | third_party/mingw-w64-ucrt-x86_64-openssl/ | libcrypto-4-x64.dll libssl-4-x64.dll |
+| mingw-w64-ucrt-x86_64-openssl | 4.1.1-1 | Apache-2.0 | third_party/mingw-w64-ucrt-x86_64-openssl/ | libcrypto-4-x64.dll libssl-4-x64.dll |
 | mingw-w64-ucrt-x86_64-orc | 0.4.44-1 | custom | third_party/mingw-w64-ucrt-x86_64-orc/ | liborc-0.4-0.dll |
 | mingw-w64-ucrt-x86_64-pango | 1.58.2-1 | LGPL-2.1 | third_party/mingw-w64-ucrt-x86_64-pango/ | libpango-1.0-0.dll libpangocairo-1.0-0.dll libpangoft2-1.0-0.dll libpangowin32-1.0-0.dll Pango-1.0.typelib PangoCairo-1.0.typelib |
 | mingw-w64-ucrt-x86_64-pcre2 | 10.49-2 | BSD-3-Clause | third_party/mingw-w64-ucrt-x86_64-pcre2/ | libpcre2-8-0.dll |
@@ -115,7 +115,7 @@ corresponding source of these packages on request: open an issue in the reposito
 | mingw-w64-jbigkit | 2.1-6 | https://repo.msys2.org/mingw/sources/mingw-w64-jbigkit-2.1-6.src.tar.zst |
 | mingw-w64-lerc | 4.1.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-lerc-4.1.1-1.src.tar.zst |
 | mingw-w64-libdatrie | 0.2.14-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libdatrie-0.2.14-1.src.tar.zst |
-| mingw-w64-libdeflate | 1.26-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libdeflate-1.26-1.src.tar.zst |
+| mingw-w64-libdeflate | 1.27-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libdeflate-1.27-1.src.tar.zst |
 | mingw-w64-libepoxy | 1.5.10-7 | https://repo.msys2.org/mingw/sources/mingw-w64-libepoxy-1.5.10-7.src.tar.zst |
 | mingw-w64-libffi | 3.8.2-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libffi-3.8.2-1.src.tar.zst |
 | mingw-w64-libiconv | 1.19.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libiconv-1.19.1-1.src.tar.zst |
@@ -126,7 +126,7 @@ corresponding source of these packages on request: open an issue in the reposito
 | mingw-w64-libwebp | 1.6.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-libwebp-1.6.0-1.src.tar.zst |
 | mingw-w64-lzo2 | 2.10-3 | https://repo.msys2.org/mingw/sources/mingw-w64-lzo2-2.10-3.src.tar.zst |
 | mingw-w64-mpdecimal | 4.0.1-3 | https://repo.msys2.org/mingw/sources/mingw-w64-mpdecimal-4.0.1-3.src.tar.zst |
-| mingw-w64-openssl | 4.1.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-openssl-4.1.0-1.src.tar.zst |
+| mingw-w64-openssl | 4.1.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-openssl-4.1.1-1.src.tar.zst |
 | mingw-w64-orc | 0.4.44-1 | https://repo.msys2.org/mingw/sources/mingw-w64-orc-0.4.44-1.src.tar.zst |
 | mingw-w64-pango | 1.58.2-1 | https://repo.msys2.org/mingw/sources/mingw-w64-pango-1.58.2-1.src.tar.zst |
 | mingw-w64-pcre2 | 10.49-2 | https://repo.msys2.org/mingw/sources/mingw-w64-pcre2-10.49-2.src.tar.zst |
@@ -134,7 +134,7 @@ corresponding source of these packages on request: open an issue in the reposito
 | mingw-w64-pygobject | 3.58.1-1 | https://repo.msys2.org/mingw/sources/mingw-w64-pygobject-3.58.1-1.src.tar.zst |
 | mingw-w64-python | 3.14.10-4 | https://repo.msys2.org/mingw/sources/mingw-w64-python-3.14.10-4.src.tar.zst |
 | mingw-w64-vulkan-loader | 1~1.4.363.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-vulkan-loader-1~1.4.363.0-1.src.tar.zst |
-| mingw-w64-winpthreads | 14.0.0.r757.g7dceb7d77-1 | https://repo.msys2.org/mingw/sources/mingw-w64-winpthreads-14.0.0.r757.g7dceb7d77-1.src.tar.zst |
+| mingw-w64-winpthreads | 14.0.0.r770.g7e515116e-1 | https://repo.msys2.org/mingw/sources/mingw-w64-winpthreads-14.0.0.r770.g7e515116e-1.src.tar.zst |
 | mingw-w64-xz | 5.8.4-1 | https://repo.msys2.org/mingw/sources/mingw-w64-xz-5.8.4-1.src.tar.zst |
 | mingw-w64-zlib | 1.4-2 | https://repo.msys2.org/mingw/sources/mingw-w64-zlib-1.4-2.src.tar.zst |
 | mingw-w64-zstd | 1.6.0-1 | https://repo.msys2.org/mingw/sources/mingw-w64-zstd-1.6.0-1.src.tar.zst |
