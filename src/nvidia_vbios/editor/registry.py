@@ -245,8 +245,8 @@ ADA_NOTEBOOK_DEFAULT_REASON = ('experimental: stored notebook rated TGP; taken a
                                'Limit equals its rated value; no Ada laptop reading; the platform requests the '
                                'running limit; not hardware-tested')
 ADA_NOTEBOOK_REASON = ('experimental: stored notebook TGP; the platform (Dynamic Boost, nvidia-powerd) requests the '
-                       'running limit and may keep it lower; laptop Ada images are not accepted by the loader; '
-                       'not hardware-tested')
+                       'running limit and may keep it lower; an Ada laptop payload uses the experimental '
+                       'FWSEC_DBG relocation; not hardware-tested')
 # Ampere (GA10x): structural rules checked on the 35 images of the Ampere corpus.
 # No Ampere board runs here, so no Ampere value has a runtime reading or a boot.
 AMPERE_STRUCTURAL_EVIDENCE = {
@@ -669,8 +669,8 @@ RUNTIME_LIMIT_EVIDENCE = {
     'set_tested': False}
 RUNTIME_LIMIT_LAYOUT_EVIDENCE = {
     'kind': 'structural-row-comparison', 'source': 'Turing, Ampere, Ada and GB20x VBIOS corpus',
-    'observation': 'the TGP index is 0xff on the laptop images only (7 Turing, 10 Ampere, 5 Ada, 3 GB20x; a sixth '
-                   'Ada laptop image, which the editor does not parse, stores the same header) and names the TGP row '
+    'observation': 'the TGP index is 0xff on the laptop images only (7 Turing, 10 Ampere, 6 Ada, 3 GB20x) and '
+                   'names the TGP row '
                    'on every desktop and workstation image; the D-notifier index names row 2 on every laptop image, '
                    'the first R525 class-1 row on the Turing and Ampere ones',
     'set_tested': False, 'runtime_get': False}

@@ -5,8 +5,15 @@ The pins of the reviewed ada-relocated-v1 recipe are re-derived from the ROM its
 the stricter general checks. Where the table parser understands the power, clock,
 rail or fan variant, the values it reads through the relocated pointers must equal the
 source values; other tables rely on the byte accounting of verify_payload. Anything
-that does not verify is refused. Output is not hardware validated and is not
-accepted by the lifecycle configuration; it is a transport payload for a loader.
+that does not verify is refused. Output is experimental: desktop payloads have
+loaded on an RTX 4090 (Windows loader), and no loader of this project has loaded an
+Ada laptop payload yet. Enrollment accepts it only with the full source ROM it is
+reproduced from (lifecycle ARCHIVE_VERIFIED); it is a transport payload for a loader.
+
+Ada laptop images carry three laptop-only performance tables, so R_TAIL does not fit
+the legacy zero area. They go into the unused FWSEC_DBG falcon ucode slot instead
+(_ada_relocation.fwsec_dbg_slot): the idea of reclaiming that slot came from
+SimphiweGithub and the first hardware test, an RTX 4070 Laptop, from Soulize.
 """
 import struct
 from .errors import FormatError, VbiosError
@@ -34,12 +41,17 @@ def semantic_probes(source, plan, payload):
 
     The payload omits the EFI image, which the table parser requires; the source EFI
     image is reinserted in memory only, restoring the source logical-to-file mapping.
+    A source without an EFI image (RTX 4090 Laptop) keeps the same chain shape, so the
+    payload is parsed as it is.
     """
     start, legacy_length = plan['pins']['legacy_start'], plan['legacy_length']
     efi = source.efi
-    rebuilt = (payload[:start + legacy_length] + source.blob[efi['start']:efi['end']]
-               + payload[start + legacy_length:])
-    relocated = TableRom(rebuilt, '<relocated payload>', family='ada')
+    if efi is None:
+        rebuilt = payload
+    else:
+        rebuilt = (payload[:start + legacy_length] + source.blob[efi['start']:efi['end']]
+                   + payload[start + legacy_length:])
+    relocated = TableRom(rebuilt, '<relocated payload>', family='ada', allow_relocated_payload=efi is None)
     result = {}
     for name in PROBES:
         try:
@@ -66,12 +78,12 @@ def relocate(bank_parser):
         proof['semantic_probes'] = semantic_probes(bank_parser, plan, payload)
     except recipe.LaptopDoesNotFit as exc:
         raise VbiosError('RELOCATION_DOES_NOT_FIT',
-                         'Ada laptop images are not supported yet: their laptop-only performance tables leave no '
-                         f'room to relocate the image under the {GSP_LIMIT}-byte GSP limit ({exc})') from exc
+                         f'this Ada laptop image cannot be relocated under the {GSP_LIMIT}-byte GSP limit, even '
+                         f'with its unused FWSEC_DBG firmware slot: {exc}') from exc
     except recipe.DoesNotFit as exc:
         raise VbiosError('RELOCATION_DOES_NOT_FIT',
                          f'this Ada image cannot be relocated under the {GSP_LIMIT}-byte GSP limit: {exc}') from exc
-    except (recipe.RelocationError, IndexError, KeyError, ValueError, struct.error) as exc:
+    except (recipe.RelocationError, IndexError, KeyError, TypeError, ValueError, struct.error) as exc:
         raise VbiosError('RELOCATION_VERIFICATION_FAILED',
                          f'experimental Ada relocation refused: {exc}') from exc
     if len(payload) - bank_parser.legacy['start'] > GSP_LIMIT:

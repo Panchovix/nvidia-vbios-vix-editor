@@ -3,6 +3,22 @@
 What each change does, where it applies, what was tested and its risks. CHANGELOG.md lists the same
 changes, one line each, in the same order.
 
+## 0.1.52
+
+- **Ada laptops: loader payload.** Ada laptop images carry three laptop-only performance tables (about 35 KB), so
+  `ada-relocated-v2` could not fit them under the 512 KiB GSP limit and refused every Ada laptop. When the tables
+  that must move do not fit the legacy zero area, it now puts them into the falcon ucode slot of FWSEC_DBG (app
+  0x45), the FWSEC build for debug-fused GPUs: the whole slot is wiped, the tables go to its start, its falcon table
+  entry is zeroed, and FWSEC_PROD, which production GPUs use, stays byte-identical. The choice is structural, not
+  a list of device IDs, so it covers GeForce and RTX Ada laptops alike, and desktop and workstation payloads are
+  byte-identical to before. The RTX 4090 Laptop image, which has no EFI image, now parses. All six laptop images of
+  the corpus (RTX 5000 Ada, 4090, 4080, 4070, 4060 and 4050 Laptop GPU) export and verify offline; the RTX 5000 Ada
+  Laptop GPU has 512 bytes left under the limit. Credit to SimphiweGithub for the idea of reclaiming the FWSEC_DBG
+  slot and to Soulize for the port and the first hardware test: an RTX 4070 Laptop GPU loaded a payload with this
+  layout through another override tool in GSP mode. Risks: neither loader of this project has loaded an Ada laptop
+  payload yet; a debug-fused (engineering) board would lose FWSEC with it; Windows in CPU-RM mode (the Windows
+  loader default) was not analysed. Experimental.
+
 ## 0.1.51
 
 - **RTX 30: NVVDD output power threshold field.** Row 16 of the Ampere power table, a class-5 (hardware threshold)

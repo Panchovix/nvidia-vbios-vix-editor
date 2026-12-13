@@ -372,6 +372,12 @@ def image_chains(blob, pci, extended, *, family=None):
     GA102, GA104 and GA106 images all carry. Every data image of a chain must
     carry the same NPDS ID.
 
+    Ada (family 'ada') accepts the same EFI-less chain: the RTX 4090 Laptop image has a
+    legacy image marked last in its PCIR (its NPDE clears the flag) followed directly by
+    its two data images. An Ada relocated payload keeps the legacy flag of its source,
+    so the payload of such an EFI-less source has this chain shape too; TableRom
+    refuses it (its memory tweak table lies in the legacy image).
+
     Turing (family 'turing') accepts the same EFI-less chain. Its last data image
     is not flagged last (neither NPDS byte 0x15 nor NPDE byte 0x0a): a type-0x70
     NPDS image (NBSI signature in its body) flagged last, stamped with no device
@@ -384,7 +390,8 @@ def image_chains(blob, pci, extended, *, family=None):
         if legacy['vendor'] != 0x10DE or legacy['type'] != 0:
             continue
         efi = by_start.get(legacy['end'])
-        if family in ('ampere', 'turing') and legacy['last'] and efi and efi['type'] == 0xE0 and 'npds' in efi:
+        if (family in ('ampere', 'turing', 'ada') and legacy['last'] and efi and efi['type'] == 0xE0
+                and 'npds' in efi):
             images, cursor = [legacy], legacy['end']
         else:
             if not efi or efi['type'] != 3 or 'pcir' not in efi:

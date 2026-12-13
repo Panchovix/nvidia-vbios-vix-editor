@@ -3,6 +3,10 @@
 One line per change. What each change does, where it applies and what was tested is in the
 [changelog details](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/docs/changelog-details.md).
 
+## 0.1.52
+
+- Ada laptops, GeForce and RTX Ada: the loader payload fits via the unused FWSEC_DBG slot (idea SimphiweGithub, test Soulize).
+
 ## 0.1.51
 
 - RTX 30: NVVDD output power threshold field (row 16), found by SkatterBencher on an RTX 3050.

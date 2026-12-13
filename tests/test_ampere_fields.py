@@ -159,10 +159,11 @@ class AmpereStructureTests(unittest.TestCase):
         blob = synthetic_rom(family='ampere', device=0x2501)
         self.assertEqual(inspect_image(from_bytes(blob))['architecture']['evidence'][0]['kind'], 'pci-ids-entry')
 
-    def test_ada_keeps_requiring_the_efi_image(self):
+    def test_ada_accepts_the_efi_less_chain_like_ampere(self):
+        # A legacy image marked last and followed directly by its data images (the RTX 4090 Laptop image).
         report = inspect_image(from_bytes(synthetic_rom(efi_image=False)))
-        self.assertEqual(report['fields'], [])
-        self.assertIn('lacks a contiguous EFI image', report['capabilities']['edit']['reason'])
+        self.assertTrue(report['fields'])
+        self.assertNotIn('lacks a contiguous EFI image', str(report['capabilities']))
 
     def test_power_variants_and_a_null_profile_pointer(self):
         for variant in (0x47, 0x43, 0x32):

@@ -273,13 +273,14 @@ def checksum_tail(blob, end, family):
 # this factor (owner's choice): half its value as a lower bound, twice it as an upper one.
 UNREACHED_PROFILE_FACTOR = 2
 # Families whose notebook power header gets the runtime power limit switch (TableRom.runtime_limit_slot). Ada
-# is left out for now: no override has loaded on an Ada laptop yet (no loader payload fits one). Its notebook
-# images have the same shape (the D-notifier row is the first R525 class-1 row), so adding 'ada' enables it.
+# is left out for now: the only Ada laptop override reported to load (an RTX 4070 Laptop, FWSEC_DBG relocation)
+# did not exercise the runtime limit. Its notebook images have the same shape (the D-notifier row is the first
+# R525 class-1 row), so adding 'ada' enables it.
 RUNTIME_LIMIT_FAMILIES = ('turing', 'ampere')
 
 
 class TableRom:
-    def __init__(self, blob, name='<memory>', *, family='ada'):
+    def __init__(self, blob, name='<memory>', *, family='ada', allow_relocated_payload=False):
         self.family = family
         self.blob, self.name = bytes(blob), str(name)
         self.pci_images, self.extended_images, issues = scan_images(self.blob)
@@ -298,6 +299,15 @@ class TableRom:
         self.tokens = parse_bit(self.blob, self.legacy)
         if self.tokens.get('P', {}).get('version') != 2:
             raise FormatError('BIT performance token must be version 2')
+        # An ada-relocated-v2 payload of an EFI-less source (RTX 4090 Laptop) has the same chain shape as its
+        # source. Its memory tweak table (P+0x08, the start of the moved tables) lies in the legacy zero area,
+        # which no source ROM has, so it is refused like every other relocated payload; only the export's own
+        # semantic probes read one (allow_relocated_payload).
+        if family == 'ada' and self.efi is None and not allow_relocated_payload:
+            token = self.tokens['P']
+            if token['size'] >= 0x0C and 0 < read(self.blob, '<I', token['data'] + 0x08)[0] < self.legacy['size']:
+                raise FormatError('this is a relocated Ada loader payload, not a source ROM (its memory tweak '
+                                  'table lies in the legacy image); open the original ROM')
         self.image_regions = [(p['start'], p['end']) for c in self.chains for p in c]
         self.directory, self.objects = None, []
         self._integrity = self._padding = None

@@ -135,9 +135,11 @@ they are copied as stored numbers, so check that this board's hardware can take 
   through the driver's registry override. Ada and Ampere GPUs read at most 512 KiB of the image, so they
   need a relocated payload: saving an edited Ada or Ampere copy in the editor window also saves it as
   `<name>-loader.bin`. From the command line:
-  `nvbios normalize edited.rom payload.bin --representation ada-relocated-v2` (Ada desktop and
-  workstation) or `--representation ampere-relocated-v1` (Ampere GA102–GA107). Both are experimental;
-  so far they have been loaded on an RTX 4090 and an RTX A2000. Turing payloads fit without relocation:
+  `nvbios normalize edited.rom payload.bin --representation ada-relocated-v2` (Ada, laptops included:
+  their tables go into the unused FWSEC_DBG firmware slot) or `--representation ampere-relocated-v1`
+  (Ampere GA102–GA107). Both are experimental; so far they have been loaded on an RTX 4090 and an RTX
+  A2000, and an Ada laptop payload with the same layout on an RTX 4070 Laptop GPU through another override
+  tool. Turing payloads fit without relocation:
   saving an edited Turing copy saves `<name>-loader.bin` (load it first) and `<name>-loader-e0end.bin`
   (`--representation turing-e0-end-v1`, to try if the first does not apply the edit); both have loaded
   on an RTX 2080 Ti through the Windows loader.

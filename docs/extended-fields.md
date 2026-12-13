@@ -1743,8 +1743,7 @@ name their TGP row only through the D-notifier index:
 | GB20x v40 | byte 22 | byte 23 | `ff ff 02` in bytes 21..23 | `ff 08 ff` |
 
 In the corpus the TGP index is `0xff` on the laptop images only (7 Turing, Max-Q laptops
-included, 10 Ampere, 5 Ada and 3 GB20x; a sixth Ada laptop image, which the editor does not
-parse, stores the same header); every desktop and workstation image names its TGP row there and
+included, 10 Ampere, 6 Ada and 3 GB20x); every desktop and workstation image names its TGP row there and
 already takes runtime power limits.
 
 R525 (Linux 525.89.02; Windows 528.49, when runtime power limits still worked on laptops) had a
@@ -1772,8 +1771,9 @@ stock image byte for byte. The switch exists where:
   (0x13) is the only hash owner of byte 22; its hash, the directory digest and the image
   checksums are repaired. No driver did this on GB20x: R525 predates it, and the desktop TGP is
   another row (row 8, type 12), so there is no precedent.
-- **Ada** is left out on purpose for now: no override has loaded on an Ada laptop yet (no loader
-  payload fits one). Its laptop images have the same shape.
+- **Ada** is left out on purpose for now: the one Ada laptop override reported to load (an RTX
+  4070 Laptop GPU, FWSEC_DBG relocation, another override tool) did not exercise the runtime
+  limit. Its laptop images have the same shape.
 
 Any other header gets no field. With the switch on the header still reads as the notebook layout
 (`02 ff ff 02` like `ff ff ff 02`, `ff 02 02` like `ff ff 02`), so every power field keeps its row,
@@ -2715,9 +2715,9 @@ the video engine tables.
 
 ## Ada fields
 
-Every Ada rule is structural and was checked on each parseable image of the Ada
-corpus (20 of 21 images; the RTX 4090 Laptop image has no EFI image and is
-refused by the image-chain parser). Writes go to the same field in every
+Every Ada rule is structural and was checked on each image of the Ada corpus
+(all 21, the RTX 4090 Laptop image included: it has no EFI image, a chain the
+image-chain parser accepts for Ada as for Ampere and Turing). Writes go to the same field in every
 duplicate chain, and the additive checksum of each touched image is repaired.
 The RTX 2000 Ada (10de:28b0, 95.07.47.00.19) runs edited images on the maintainers' Linux machine, and
 an RTX 4090 (95.02.18, Windows loader) and an RTX 4070 (fan minimums) ran edited copies too. The
@@ -2728,8 +2728,10 @@ profiles; every other Ada field is marked experimental. The
 RTX 4070 Laptop image (95.06.15) ends its last data image with the empty closing
 table and three 0xff bytes instead of the 15-byte padding; that tail is also
 accepted as a checksum slot (see `editor-api.md`), so its fields are no longer
-all read-only. No loader payload fits an Ada laptop image yet (`normalize` refuses
-it with `RELOCATION_DOES_NOT_FIT`), so an edited copy cannot be loaded.
+all read-only. An Ada laptop payload uses the experimental FWSEC_DBG relocation of
+`ada-relocated-v2` (see `ada-runtime-representation.md`): one RTX 4070 Laptop GPU has
+loaded one through another override tool, and neither loader of this project has loaded
+one yet.
 
 **Power policy table (BIT P+0x2C).** Versions `30/34/5b` and `30/32/53` share
 the 0x53-byte entry prefix (the larger variant adds zero bytes). `30/2c/4b` (RTX 4090
@@ -3067,7 +3069,7 @@ Laptop) have no EFI image: the legacy image is marked last and the data images
 follow it, and table pointers then need no EFI offset. GA102, GA104 and GA106 data
 images all carry NPDS ID `0x2200` (GA103 `0x2400`, GA107 `0x2580`), so an Ampere
 data image may carry its own chip ID or `0x2200`, and every data image of a chain
-the same ID. Ada keeps requiring the EFI image. `10de:2501` (RTX 3060, PG190 SKU 50)
+the same ID. Ada accepts the same EFI-less chain (the RTX 4090 Laptop image). `10de:2501` (RTX 3060, PG190 SKU 50)
 is not in NVIDIA's product table; the editor recognizes it from pci.ids
 (`EDITOR_ONLY` in `families.py`, evidence kind `pci-ids-entry`), while the loader
 and enrollment keep it out of scope. The RTX 3050 6GB (94.07.91) and RTX 3060
