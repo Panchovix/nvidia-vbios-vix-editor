@@ -167,7 +167,7 @@ class ControllerTests(unittest.TestCase):
         doc = self.controller.open(three)
         fields = {f['key']: f for f in doc.report['fields']}
         fan_3 = [f['key'] for f in doc.report['fields'] if f.get('fan_channel') == 2]
-        self.assertEqual(len(fan_3), 15)
+        self.assertEqual(len(fan_3), 17)  # 15 + the zero RPM power pair
         # A lower count clears the last channel: its fields, advanced ones included, are not used in the copy.
         lowered = self.controller.stage({'fan_channels': '2'})
         self.assertEqual([(a['key'], b and b['current']) for a, b in primary_preview(lowered)],
@@ -199,7 +199,7 @@ class ControllerTests(unittest.TestCase):
                          [('fan_channels', 'fan_channels')] + [(None, key) for key in fan_3])
         self.assertEqual(change_rows(primary_preview(raised))[1], ('Fan 3 minimum speed', 'not used', 1050, 'RPM'))
         self.assertEqual(change_rows(primary_preview(raised), 'es')[-1][1:],
-                         ('no se usa', 50, '°C'))
+                         ('no se usa', Decimal('100.0'), 'W'))
 
     def test_an_idle_power_switch_of_an_unlisted_product_previews_off(self):
         # A product whose GR rail gating entries are not reviewed: the switch covers the entries the ROM enables, so
@@ -1047,18 +1047,21 @@ class PresentationNumberTests(unittest.TestCase):
         from nvidia_vbios.gui.presentation import row_title
         self.assertTrue(all(row_title(fields[k], language)[1] for k in keys for language in ('en', 'es')))
         # Channels and PWM, then each channel's limits and curve points, then the extra curves, then zero RPM,
-        # the control unit and the zero RPM temperature pairs.
+        # the control unit, the zero RPM temperature pairs and the zero RPM power pairs.
         limits = lambda n: [f'fan_{n}_{side}_{unit}' for unit in ('rpm', 'pct') for side in ('max', 'min')]
         points = lambda prefix: [f'{prefix}_curve_{k}_{unit}' for k in (1, 2, 3) for unit in ('temp_c', 'rpm', 'pct')]
         pair = lambda prefix: [f'{prefix}_zero_rpm_{side}_temp_c' for side in ('low', 'high')]
         temperatures = pair('fan_1') + pair('fan_2') + pair('fan_extra_1') + pair('fan_extra_2')
+        watts = lambda prefix: [f'{prefix}_zero_rpm_{side}_power_w' for side in ('low', 'high')]
+        powers = watts('fan_1') + watts('fan_2') + watts('fan_extra_1') + watts('fan_extra_2')
         expected = (['fan_channels', 'fan_pwm_frequency_hz'] + limits(1) + points('fan_1') + limits(2) + points('fan_2') +
-                    points('fan_extra_1') + points('fan_extra_2') + ['fan_zero_rpm', 'fan_closed_loop'] + temperatures)
+                    points('fan_extra_1') + points('fan_extra_2') + ['fan_zero_rpm', 'fan_closed_loop'] + temperatures +
+                    powers)
         self.assertEqual([f['key'] for f in section_order(fields.values()) if f['key'].startswith('fan_')], expected)
         self.assertTrue(all(field_section(fields[k]) == 'fans' for k in expected))
         self.assertEqual(opt_in_field_keys({'fields': list(fields.values())}) & set(expected),
                          {k for k in expected if k.endswith('_pct')} | {'fan_zero_rpm', 'fan_closed_loop'} |
-                         set(temperatures))
+                         set(temperatures) | set(powers))
         thresholds = ('fan_2_zero_rpm_low_temp_c', 'fan_extra_1_zero_rpm_high_temp_c')
         self.assertEqual([field_label(fields[k]) for k in thresholds],
                          ['Fan 2 zero RPM lower threshold (advanced, experimental)',

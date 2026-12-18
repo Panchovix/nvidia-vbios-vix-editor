@@ -3,6 +3,32 @@
 What each change does, where it applies, what was tested and its risks. CHANGELOG.md lists the same
 changes, one line each, in the same order.
 
+## 0.1.53
+
+- **Fans: zero RPM power thresholds as experimental fields, up to 200 % of stock.** Next to the zero RPM
+  temperatures, the fan-stop block of each fan policy entry stores two power values (bytes 34..41, most likely mW):
+  50/100 W on most RTX 5090 images, 50/60 W on an RTX 5090 D Vanguard, 30/100 W on the RTX 5090 FE, 90/100 W on the
+  RTX 5080 and 5070 Ti. From the owners' reports in issue 46, idle fans stop only below the lower value and start
+  above the upper one, so on the Vanguard they start as soon as the board draws 60 W, and on an RTX 5090 D V2 they
+  kept turning while NVIDIA Instant Replay held the idle draw above 50 W. `fan_N_zero_rpm_low_power_w` and
+  `fan_N_zero_rpm_high_power_w` (and `fan_extra_M_*` for the extra curves) edit them on GB20x, Ada and Ampere
+  wherever the entry stores a power gate, with the same rules as the zero RPM temperatures: opt-in, every duplicate
+  chain and unused copy of the entry written, lower from 1 W and below the upper, and each value at most 200 % of
+  the value the ROM stores (the stock value on an unedited ROM). The temperatures still start the fans. Tested
+  offline on the corpus and on both owners' images; not tested on hardware by the maintainer (the RTX 5090 D V2
+  owner reports a raised value working with a third-party build). Thanks to jiangwwwei for the request and the
+  first test, and to pacopepepipo for the Vanguard ROM.
+- **RTX 20 / GTX 16 laptops: battery power limit and D-notifier D2-D5 limits as experimental fields.** On Turing
+  notebook images the TGP row keeps its own battery limit (row bytes 30..33), which the driver requests only on
+  battery, and the power table header keeps the D-notifier levels D2..D5 (bytes 14..29), which apply while the laptop's
+  platform sets that level. `power_battery_w` and `power_dnotifier_d2_w` to `power_dnotifier_d5_w` edit them in every
+  chain, each between `power_min_w` (at least 1 W) and `power_max_w`, with the levels kept falling from D2 to D5. The
+  running limit is the lowest request on the TGP row, so a value above the ceiling has no effect and another request
+  can still hold the GPU lower. On the GTX 1660 Ti Laptop GPU image of issue 43 both the battery limit and D2 are 30 W,
+  the limit its owner reads on battery. Tested offline on the corpus Turing laptop images and that image; not tested on
+  hardware. The battery, adapter, VRM and cooling were sized for the stock values, and raising D-levels removes part of
+  the protection the platform asks for. Thanks to 2302937852-svg for the request and the ROM.
+
 ## 0.1.52
 
 - **Ada laptops: loader payload.** Ada laptop images carry three laptop-only performance tables (about 35 KB), so

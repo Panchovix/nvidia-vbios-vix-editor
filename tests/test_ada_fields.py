@@ -24,7 +24,8 @@ THERMAL_FACTORY_KEYS = ('max_operating_temp_c', 'factory_gpc_offset_mhz', 'facto
 
 def checked_elsewhere(key, field):
     """True for a field whose editability another module checks image by image."""
-    return key in THERMAL_FACTORY_KEYS or field.get('section') == 'advanced'
+    return (key in THERMAL_FACTORY_KEYS or field.get('section') == 'advanced' or
+            key.endswith('_power_w') and '_zero_rpm_' in key)  # test_fan_zero_rpm_power, image by image
 
 
 # Tested on hardware on Ada, so not experimental there; the notebook TGP, a TGP bound to override profiles and a VMIN
@@ -933,7 +934,7 @@ class AdaFanTests(unittest.TestCase):
                 parser = backend(image)
                 fields = descriptors(image)
                 keys = ['fan_1', 'fan_2', 'fan_extra_1', 'fan_extra_2']
-                self.assertEqual(sorted(k for k in fields if '_zero_rpm_' in k),
+                self.assertEqual(sorted(k for k in fields if '_zero_rpm_' in k and k.endswith('_temp_c')),
                                  sorted(f'{p}_zero_rpm_{s}_temp_c' for p in keys for s in ('low', 'high')))
                 # The upper stays at most point 1 of its own curve: 55 C on this image's channel curves.
                 high = fields['fan_1_zero_rpm_high_temp_c']
@@ -971,7 +972,7 @@ class AdaFanTests(unittest.TestCase):
                                    ('bit 1 alone', with_zero_rpm(blob, flags=(0x13, 0x03)), 0)):
             with self.subTest(case=name):
                 fields = descriptors(from_bytes(image))
-                temps = {k: f for k, f in fields.items() if '_zero_rpm_' in k}
+                temps = {k: f for k, f in fields.items() if '_zero_rpm_' in k and k.endswith('_temp_c')}
                 self.assertEqual(len(temps), 8)
                 self.assertTrue(all(f['editable'] for f in temps.values()))
                 self.assertEqual((fields['fan_zero_rpm']['current'], fields['fan_zero_rpm']['editable']), (state, True))
@@ -989,7 +990,7 @@ class AdaFanTests(unittest.TestCase):
                 self.assertEqual((flag['current'], flag['editable']), (current, False))
                 self.assertIn(reason, flag['reason'])
                 self.assertEqual(flag.get('flag_state'), 'mixed' if name == 'mixed' else None)
-                temps = {k: f for k, f in fields.items() if '_zero_rpm_' in k}
+                temps = {k: f for k, f in fields.items() if '_zero_rpm_' in k and k.endswith('_temp_c')}
                 self.assertEqual(len(temps), 8)
                 self.assertFalse(any(f['editable'] for f in temps.values()))
                 with self.assertRaises(VbiosError) as exc:

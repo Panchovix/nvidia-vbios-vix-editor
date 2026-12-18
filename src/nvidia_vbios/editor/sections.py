@@ -4,7 +4,9 @@ FAN_CURVE_UNITS = ('temp_c', 'rpm', 'pct')
 # Vertical layout: section order, and field order inside each section.
 SECTIONS = (
     ('power', ('power_max_w', 'power_default_w', 'power_min_w', 'notebook_base_tgp_w',
-               'runtime_power_limit_unlock', 'slot_power_max_w', 'slot_power_rated_w') +
+               'runtime_power_limit_unlock', 'power_battery_w') +
+              tuple(f'power_dnotifier_d{level}_w' for level in (2, 3, 4, 5)) +
+              ('slot_power_max_w', 'slot_power_rated_w') +
               tuple(f'connector_{n}_power_{side}_w' for n in range(1, 5) for side in ('max', 'rated')) +
               ('connector_sum_power_max_w', 'connector_sum_power_rated_w',
                'nvvdd_power_threshold_max_w', 'nvvdd_power_threshold_rated_w', 'max_operating_temp_c')),
@@ -27,7 +29,7 @@ SECTIONS = (
                  'slot_current_threshold_max_ma') +
                 tuple(f'connector_{n}_current_threshold_{side}_ma' for n in range(1, 5) for side in ('rated', 'max'))),
     # Each channel's limits, then its curve points; then the extra curves; then zero RPM, the
-    # control unit and the zero RPM temperature pairs.
+    # control unit, the zero RPM temperature pairs and the zero RPM power pairs.
     ('fans', ('fan_channels', 'fan_pwm_frequency_hz') +
              tuple(key for n in range(1, 5) for key in
                    tuple(f'fan_{n}_{side}_{unit}' for unit in ('rpm', 'pct') for side in ('max', 'min')) +
@@ -35,7 +37,9 @@ SECTIONS = (
              tuple(f'fan_extra_{m}_curve_{k}_{unit}' for m in range(1, 8) for k in (1, 2, 3)
                    for unit in FAN_CURVE_UNITS) + ('fan_zero_rpm', 'fan_closed_loop') +
              tuple(f'fan_{n}_zero_rpm_{side}_temp_c' for n in range(1, 5) for side in ('low', 'high')) +
-             tuple(f'fan_extra_{m}_zero_rpm_{side}_temp_c' for m in range(1, 8) for side in ('low', 'high'))),
+             tuple(f'fan_extra_{m}_zero_rpm_{side}_temp_c' for m in range(1, 8) for side in ('low', 'high')) +
+             tuple(f'fan_{n}_zero_rpm_{side}_power_w' for n in range(1, 5) for side in ('low', 'high')) +
+             tuple(f'fan_extra_{m}_zero_rpm_{side}_power_w' for m in range(1, 8) for side in ('low', 'high'))),
     # PERF_CF controllers (the utilization policy switch, then per clock domain its target,
     # jump threshold and hysteresis counts) and LPWR idle power features (each switch, then its idle
     # times). Shown last, collapsed; never imported from another ROM.

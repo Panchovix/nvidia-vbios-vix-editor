@@ -15,11 +15,13 @@ from ..rom.blackwell import (BlackwellRom, FAN_POLICY_FLAG_OFFSET, LPWR_TABLES,
                              PERF_CF_CONTROLLERS as PERF_CF_TABLE, PERF_CF_POLICIES)
 from ..rom.image import backend, inspect_image
 from ..rom.tables import ADVANCED_TABLES, PROFILE_BYTES, TableRom, checksum_tail
-from .registry import (registry, power, input_current, output_ocp, slot_power, power_thresholds, fans, fan_zero_rpm,
-                       fan_closed_loop, fan_zero_rpm_temperatures, connector_power, connector_sum_power,
-                       evaluated_vmin, rail_follow_ov, fixed_voltage, dram_offset_points, gpc_curve_offset,
+from .registry import (registry, power, turing_battery_limits, input_current, output_ocp, slot_power, power_thresholds, fans, fan_zero_rpm,
+                       fan_closed_loop, fan_zero_rpm_temperatures, fan_zero_rpm_power, connector_power,
+                       connector_sum_power, evaluated_vmin, rail_follow_ov, fixed_voltage, dram_offset_points, gpc_curve_offset,
                        max_operating_temperature, factory_clocks, perf_cf_controllers, lpwr_features, rel_clamps,
                        runtime_voltage_offsets, rel_above_alt, LPWR_ENABLED_ENTRIES, RUNTIME_OFFSETS_SEMANTICS,
+                       FAN_ZERO_RPM_POWER_SEMANTICS, FAN_ZERO_RPM_POWER_FLOOR, BATTERY_LIMIT_SEMANTICS,
+                       DNOTIFIER_SEMANTICS,
                        VMIN_SEMANTICS, VMIN_FIXED_SEMANTICS, FOLLOW_OV_SEMANTICS, FOLLOW_OV_VOLTAGE_SEMANTICS,
                        FIXED_SEMANTICS, REL_FLOOR_SEMANTICS, DRAM_POINT_SEMANTICS, GPC_CURVE_SEMANTICS,
                        MAX_TEMP_SEMANTICS, FACTORY_SEMANTICS, ADVANCED_SEMANTICS, PERF_CF_CONTROLLERS, fxp_percent,
@@ -29,8 +31,9 @@ from .registry import (registry, power, input_current, output_ocp, slot_power, p
 # The value semantics of the two zero RPM temperatures of a fan policy entry: the lower, then the upper.
 ZERO_RPM_PAIR_SEMANTICS = ('stored-fan-zero-rpm-lower-temperature', 'stored-fan-zero-rpm-upper-temperature')
 # Reviewed resolvers whose bindings are canonical for range and joint checks.
-REVIEWED_RESOLVERS = (power, input_current, output_ocp, slot_power, power_thresholds, fans, fan_zero_rpm,
-                      fan_closed_loop, fan_zero_rpm_temperatures, connector_power, connector_sum_power,
+REVIEWED_RESOLVERS = (power, turing_battery_limits, input_current, output_ocp, slot_power, power_thresholds, fans, fan_zero_rpm,
+                      fan_closed_loop, fan_zero_rpm_temperatures, fan_zero_rpm_power, connector_power,
+                      connector_sum_power,
                       evaluated_vmin, rail_follow_ov, fixed_voltage, dram_offset_points, gpc_curve_offset,
                       max_operating_temperature, factory_clocks, perf_cf_controllers, lpwr_features, rel_clamps,
                       runtime_voltage_offsets)
@@ -44,7 +47,8 @@ RAIL_EXCEPTIONS = (VMIN_SEMANTICS, VMIN_FIXED_SEMANTICS, FOLLOW_OV_SEMANTICS, FO
 # limit switch (the TGP index of the power table header) and the runtime voltage-offset hooks: only the
 # reviewed complete binding (offsets, encoding, scale and layout) may write them.
 COMPLETE_BINDING_SEMANTICS = (RAIL_EXCEPTIONS + (DRAM_POINT_SEMANTICS, GPC_CURVE_SEMANTICS, MAX_TEMP_SEMANTICS,
-                                                 RUNTIME_LIMIT_SEMANTICS, RUNTIME_OFFSETS_SEMANTICS) +
+                                                 RUNTIME_LIMIT_SEMANTICS, RUNTIME_OFFSETS_SEMANTICS,
+                                                 BATTERY_LIMIT_SEMANTICS, DNOTIFIER_SEMANTICS) +
                               FACTORY_SEMANTICS + ADVANCED_SEMANTICS)
 # Fields that take the first unused VFE slot or move the NVVDD REL/ALT/OV selectors: each changes in another
 # edit than the runtime voltage-offset hooks, which take the first unused VFE entries and hold those selectors.
@@ -58,7 +62,7 @@ ADVANCED_OBJECTS = {0xA8: PERF_CF_TABLE[-1], 0xAC: PERF_CF_POLICIES[-1],
 # the opaque policy7 copy of the 12 V input limit and 'base_tgp' the notebook
 # base TGP (row 2 +73), each limited to its own bytes.
 PRESERVATION_EXCEPTIONS = {'power_min_w': 'minimum_raw', 'power_default_w': 'default_raw',
-                           'notebook_base_tgp_w': 'base_tgp',
+                           'notebook_base_tgp_w': 'base_tgp', 'power_battery_w': 'battery_limit',
                            'input_current_rated_ma': 'default_raw',
                            'nvvdd_output_ocp_rated_ma': 'default_raw', 'msvdd_output_ocp_rated_ma': 'default_raw',
                            'slot_power_rated_w': 'default_raw',
@@ -717,6 +721,22 @@ def edit(image, changes, *, dry_run=False, field_registry=None):
                              details={'field': lower, 'bounds': {'minimum': FAN_ZERO_RPM_TEMP_FLOOR / 32,
                                                                  'maximum': (high - 1) / 32},
                                       'joint_fields': sorted((key, partner))})
+    # A zero RPM power pair stays rising too. Requested together, each value is bounded by its encoding bounds alone
+    # (1 W up to 200 % of the stored value), and a result whose lower is not below its upper names the lower.
+    for key in sorted(changes):
+        binding = canonical.get(key)
+        if binding is None or binding.descriptor['value_semantics'] not in FAN_ZERO_RPM_POWER_SEMANTICS:
+            continue
+        upper = binding.descriptor['value_semantics'] == FAN_ZERO_RPM_POWER_SEMANTICS[1]
+        partner = key.replace('_high_', '_low_') if upper else key.replace('_low_', '_high_')
+        low, high = struct.unpack_from('<II', output.blob, binding.offsets[0] - (4 if upper else 0))
+        if not low < high:
+            lower, top = (partner, key) if upper else (key, partner)
+            raise VbiosError('OUT_OF_BOUNDS', f'{top} ({high / 1000:g} W) must stay above {lower} ({low / 1000:g} W); '
+                             f'set {lower} below it in the same edit',
+                             details={'field': lower, 'bounds': {'minimum': FAN_ZERO_RPM_POWER_FLOOR / 1000,
+                                                                 'maximum': max(high - 1, 0) / 1000},
+                                      'joint_fields': sorted((key, partner))})
     # A requested notebook base TGP is checked before its partners, so the refusal gives its range in the result.
     _keep_notebook_base(parser, rebuilt, output, changes)
     # A voltage value moves the bounds of the reviewed voltage fields (VMIN below REL, a fixed REL <= ALT), so
@@ -764,16 +784,19 @@ def edit(image, changes, *, dry_run=False, field_registry=None):
         minimum_indices = exceptions.get('minimum_raw', set())
         default_indices = exceptions.get('default_raw', set())
         linked_bytes = {at for key, binding in canonical.items()
-                        if PRESERVATION_EXCEPTIONS.get(key) in ('linked_limit', 'base_tgp')
+                        if PRESERVATION_EXCEPTIONS.get(key) in ('linked_limit', 'base_tgp', 'battery_limit')
                         for start in binding.offsets for at in range(start, start + 4)}
         if ([r['default_raw'] for i, r in enumerate(source_rows) if i not in default_indices] !=
                 [r['default_raw'] for i, r in enumerate(target_rows) if i not in default_indices]):
             raise VbiosError('FACTORY_DEFAULT_CHANGED', 'power factory/rated defaults must be preserved')
         table = parser.pointer('P', 0x2C)
         header_size, stride = image.blob[table + 1:table + 3]
-        # The header changes only at the TGP index the canonical runtime power limit switch writes.
+        # The header changes only at the TGP index the canonical runtime power limit switch writes and at the
+        # D-notifier levels the canonical Turing notebook fields write.
         slot = {at for binding in canonical.values() if binding.descriptor['value_semantics'] == RUNTIME_LIMIT_SEMANTICS
                 for at in binding.offsets}
+        slot.update(at for binding in canonical.values() if binding.descriptor['value_semantics'] == DNOTIFIER_SEMANTICS
+                    for start in binding.offsets for at in range(start, start + 4))
         if any(image.blob[at] != output.blob[at] and at not in slot for at in range(table, table + header_size)):
             raise VbiosError('PRESERVED_FIELD_CHANGED', 'power table header identity must be preserved')
         for index, (left, right) in enumerate(zip(source_rows, target_rows)):
@@ -1078,7 +1101,7 @@ def edit(image, changes, *, dry_run=False, field_registry=None):
     # the points of the enabled curves, the policy entry flag bytes (0x32)
     # fan_zero_rpm and fan_closed_loop cover, the fan-stop blocks the zero RPM
     # template writes and
-    # the zero RPM temperature pairs (bytes 30..33) of the enabled entries, and
+    # the zero RPM temperature and power pairs (bytes 30..41) of the enabled entries, and
     # the same bytes of an unused copy of a channel's policy entry, which those
     # bindings declare with their source (policy_mirrors). They must still
     # decode and agree afterwards (a copy stays equal to its source). Tables

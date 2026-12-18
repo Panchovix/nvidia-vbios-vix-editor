@@ -108,6 +108,8 @@ The minimum editable OCP maximum is its unchanged factory rated/default value.
 | `fan_zero_rpm` | Bits 1\|2 of byte `0x32` of every enabled fan policy entry: 1 both set, 0 bit 2 clear (inferred meaning: the fans may stand still at low temperature) | Opt-in, GB20x ([tested on hardware](#fields-tested-on-hardware) except where it writes a template or bit 4 is clear), Ada and Ampere (experimental; not Turing); 1 only where the entries store a fan-stop block the firmware accepts or a reviewed template supplies one (RTX PRO 6000 Max-Q, RTX 5000/6000 Ada, RTX A1000-A6000); read-only when the entries disagree, an entry sets bit 2 alone, or no block or template applies (RTX A2000) |
 | `fan_closed_loop` | Bit 0 of byte `0x32` of every fan policy entry `fan_zero_rpm` covers: 1 a fan percent is an RPM target held on the tachometer (every shipped ROM but the ASUS XOC and MSI Lightning ones), 0 it sets the PWM as a share of the level maximum | Experimental, opt-in, GB20x desktop and RTX PRO (not the notebook layout, Ada, Ampere or Turing); all entries change together; read-only where the enabled entries disagree, a stored channel entry differs, or an active cooler row stores byte 0 other than 2 (the ASUS XOC and MSI Lightning images, read-only at 0); not in the same edit as `fan_zero_rpm` or `fan_channels` (`SEPARATE_EDIT_REQUIRED`) |
 | `fan_N_zero_rpm_low_temp_c`, `fan_N_zero_rpm_high_temp_c`, `fan_extra_M_zero_rpm_*_temp_c` | The two temperatures at bytes 30..33 (1/32 °C) of a channel's or an extra curve's fan policy entry, read with the zero RPM bits (inferred meaning: idle fans stop below the lower and start above the upper) | Experimental except the GB20x `fan_N_zero_rpm_high_temp_c` ([tested on hardware](#fields-tested-on-hardware)), opt-in, GB20x, Ada and Ampere (not Turing); only where the entry stores a nonzero pair (the upper at least the lower) and byte 46 is not 0xff; editable where the entry's block passes the firmware validator, on Ada and Ampere where `fan_zero_rpm` is offered; an edit keeps lower > 0, lower < upper <= point 1 of the same curve and 110 °C; with zero RPM on, an edit may not leave the upper above point 1 (`ZERO_RPM_ABOVE_CURVE`) |
+| `fan_N_zero_rpm_low_power_w`, `fan_N_zero_rpm_high_power_w`, `fan_extra_M_zero_rpm_*_power_w` | The two u32 values at bytes 34..41 (most likely mW) of a channel's or an extra curve's fan policy entry, next to its zero RPM temperatures (inferred meaning: idle fans stop only below the lower value and start above the upper one) | Experimental, opt-in, GB20x, Ada and Ampere (not Turing); only where the entry stores a power gate (byte 46 not 0xff) and a rising pair above 0; editable where the zero RPM temperatures are; an edit keeps 1 W <= lower < upper and each value at most 200 % of the value the ROM stores, also when both are requested together ([details](#zero-rpm-power-thresholds-fan_n_zero_rpm_low_power_w-fan_n_zero_rpm_high_power_w-opt-in)) |
+| `power_battery_w`, `power_dnotifier_d2_w` .. `power_dnotifier_d5_w` | Turing notebook images: the TGP row's battery limit (row bytes 30..33, mW), requested only on battery, and the D-notifier levels D2..D5 (power header bytes 14..29, mW), applied while the platform sets that level | Experimental, opt-in, Turing notebook images only (not desktops; Ampere, Ada and GB20x laptops store D-levels too but are not offered); every chain written; each value between `power_min_w` (at least 1 W) and `power_max_w` (the lowest request on the TGP row wins, so more has no effect); the levels stay falling (D2 >= D3 >= D4 >= D5); not hardware-tested |
 | `*_rel/alt/ov/vmin_selector_index` | Full stored selector index | Read-only |
 | `*_boot_voltage_uv` | Stored boot voltage | Read-only, preserved |
 | `*_output_ocp_max_ma` | Reviewed output-OCP policy maximum (client ceiling) | Reviewed Blackwell rows13/14, also on the GB20x notebook layout; NVVDD row 13 on single-rail images, also on the notebook layout with the single-rail table (RTX 5050 Laptop GPU); Turing NVVDD row 13 (class 10, experimental, opt-in); Ampere NVVDD row 13 (class 0, experimental, opt-in); Ada NVVDD row 13 where the class-1 mA row 12 names it (class 0, experimental, opt-in) |
@@ -1812,6 +1814,9 @@ Turing, of GSP-RM 621.01 `gsp_tu10x.bin` too):
   while on battery, plus the D-notifier levels D2..D5 (30/20/20/10 W there) when the platform sets
   one. The header stores those levels in the four dwords right after the D-notifier byte: 3x bytes
   14..29, GB20x bytes 24..39, which GSP-RM 615 parses into the same limits.
+  On Turing notebook images the editor exposes them as `power_battery_w` and `power_dnotifier_d2_w` to
+  `power_dnotifier_d5_w` (experimental, opt-in): GitHub issue 43 reports a GTX 1660 Ti Laptop GPU held at
+  30 W on battery, which its image stores as both the battery limit and D2.
 - **Range:** `nvidia-smi -pl` and MSI Afterburner take values between the TGP row minimum and
   maximum (`power_min_w` to `power_max_w`). The client limit starts at the row's rated value,
   `power_default_w`, at every driver load, and Afterburner's slider shows that as 100 %, with its
@@ -2078,8 +2083,9 @@ Byte `0x32`, the last byte of each 51-byte policy entry, is a flag byte.
   supporting fan stop and bit 2 sets whether it is on by default (inferred). Bytes
   34..46 most likely gate fan stop on a power reading (byte 46 an object index with
   0xff for none, the dwords in mW, word 44 a hold time in ms), but the comparison runs
-  in the fan controller, outside GSP-RM, so the editor never exposes them: it keeps
-  them, or copies a reviewed block whole (templates, below).
+  in the fan controller, outside GSP-RM. The editor exposes the two dwords as experimental
+  fields (zero RPM power thresholds, below), keeps words 42 and 44 and byte 46, and
+  otherwise copies a reviewed block whole (templates, below).
 - **Ada and Ampere.** Their policy tables have the same version (0x20) and 51-byte
   entries. The version byte selects the parser with no chip check above it, so Ada and
   Ampere tables take the same parser and validator, and the GA102-GA107 and AD102-AD107
@@ -2382,6 +2388,40 @@ Bytes 30..33 of a policy entry hold two `<H` temperatures in 1/32 °C, the lower
   so its RPM fields and curve points are read-only and it cannot be set up that way.
   Below point 1 the fans stand still, and they start at point 2, with no hysteresis
   between the two: the same temperature stops and starts them.
+
+### Zero RPM power thresholds (`fan_N_zero_rpm_low_power_w`, `fan_N_zero_rpm_high_power_w`, opt-in)
+
+Bytes 34..41 of a policy entry hold two `<I` values, the lower first, most likely in mW. Words 42
+(61 or 184) and 44 (5000, most likely a hold time in ms) and byte 46 (an object index, 0 on every
+entry that uses them, most likely power channel 0) belong to the same block; the editor keeps them.
+
+- **Firmware (static analysis).** GSP-RM 615.78.08 reads the two dwords with the zero RPM
+  temperatures, words 42 and 44 and byte 46. With bit 1 set and byte 46 other than 0xff its
+  validator requires dword 38 >= dword 34 and word 42 nonzero. The comparison against a measured
+  power runs in the fan controller, outside GSP-RM, so the units, the power reading and which value
+  stops and which starts the fans are inferred.
+- **Corpus.** Most GeForce GB202 images store 50000/100000 on every enabled entry, the RTX 5090 FE
+  and the RTX PRO boards 30000/100000, the RTX 5080 and 5070 Ti 90000/100000, and an RTX 5090 D
+  Vanguard image 50000/60000. Ada and Ampere images store lowers of 20000 to 400000 and uppers of
+  50000 to 1300000 (an RTX 3080 image 400000/600000); the RTX PRO 6000 Max-Q, RTX 5000/6000 Ada and
+  the RTX A-series store zeros and 0xff (no power gate).
+- **Owner reports (GitHub issue 46).** On the RTX 5090 D Vanguard (upper 60000) the fans start as
+  soon as the board draws 60 W, also at 30 °C. On an RTX 5090 D V2 (lower 50000) they kept turning
+  after a game while NVIDIA Instant Replay held the idle draw above about 50 W, and its owner reports
+  that a copy with a raised value (made with a third-party build) let them stop there. That fits
+  fans that stop only below the lower value and the lower temperature, and start above the upper
+  value or the upper temperature, so the temperatures still start them. Not tested by the
+  maintainer.
+- **Field.** Each active channel entry and each extra curve has its own pair, numbered as the zero
+  RPM temperatures, offered only where the entry stores a power gate (byte 46 not 0xff, a nonzero
+  temperature pair) and a pair above 0, and editable where the temperatures are. An edit keeps the
+  pair rising, the lower at 1 W or more, and each value at most 200 % of the value the ROM stores
+  (the stock value on an unedited ROM, the edited value on a copy). Requested together, the two
+  values may pass the stored ones within those 200 %, and a result whose lower is not below its
+  upper is refused (`OUT_OF_BOUNDS`, naming the lower). Writes go to every duplicate chain and to
+  each unused copy of the entry. To change when the fans stop or start, change the pair of every
+  channel (and of the extra curves), one value at a time, and watch the temperatures: a raised
+  upper keeps the fans stopped at higher power until the upper temperature starts them.
 
 ### Fan control unit (`fan_closed_loop`, opt-in)
 

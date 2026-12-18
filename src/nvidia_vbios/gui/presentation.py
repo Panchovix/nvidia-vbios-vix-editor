@@ -10,6 +10,7 @@ from ..editor.registry import (FACTORY_BOOST_REASON, FACTORY_OFFSET_FRACTION_REA
                                FAN_CLOSED_LOOP_COOLER_REASON, FAN_LOW_EXTRA_CHANNELS_REASON,
                                FAN_POLICY_COPY_CHANNELS_REASON,
                                FAN_ZERO_RPM_MIXED_REASON, FAN_ZERO_RPM_NO_BLOCK_REASON, FAN_ZERO_RPM_TEMPS_OFF_REASON,
+                               FAN_ZERO_RPM_POWER_OFF_REASON,
                                FOLLOW_OV_CLAMP_REASON, FOLLOW_OV_HOOKS_REASON, FOLLOW_OV_REL_CLAMP_REASON,
                                FOLLOW_OV_SWITCH_OFF_REASON,
                                LPWR_ENABLED_ENTRIES, LPWR_ENABLED_UNRECOGNIZED_REASON,
@@ -57,6 +58,8 @@ FAN_KEY = re.compile(r'fan_(\d+)_(min|max)_(rpm|pct)')
 FAN_CURVE_KEY = re.compile(r'fan_(\d+|extra_(\d+))_curve_(\d)_(temp_c|rpm|pct)')
 # The zero RPM temperature pair of a channel's or an extra curve's policy entry.
 FAN_ZERO_RPM_TEMP_KEY = re.compile(r'fan_(\d+|extra_(\d+))_zero_rpm_(low|high)_temp_c')
+# The zero RPM power pair of the same policy entries.
+FAN_ZERO_RPM_POWER_KEY = re.compile(r'fan_(\d+|extra_(\d+))_zero_rpm_(low|high)_power_w')
 # Whether a memory offset moves a stored intermediate memory level (numbered from the lowest).
 MEMORY_POINT_KEY = re.compile(r'memory_point_(\d+)_follows_offset')
 REASON_KEYS = {
@@ -96,6 +99,7 @@ REASON_KEYS = {
     FAN_ZERO_RPM_MIXED_REASON: 'reason.fan_zero_rpm_mixed',
     FAN_ZERO_RPM_NO_BLOCK_REASON: 'reason.fan_zero_rpm_no_block',
     FAN_ZERO_RPM_TEMPS_OFF_REASON: 'reason.fan_zero_rpm_temps_off',
+    FAN_ZERO_RPM_POWER_OFF_REASON: 'reason.fan_zero_rpm_power_off',
     FAN_CLOSED_LOOP_COOLER_REASON: 'reason.fan_closed_loop_cooler',
     FAN_POLICY_COPY_CHANNELS_REASON: 'reason.fan_policy_copy',
     FAN_LOW_EXTRA_CHANNELS_REASON: 'reason.fan_low_extra',
@@ -160,6 +164,12 @@ def field_label(field, language='en'):
         if extra:
             return text(f'field.fan_extra_zero_rpm_{side}_temp_c', curve=extra)
         return text(f'field.fan_zero_rpm_{side}_temp_c', fan=owner)
+    match = FAN_ZERO_RPM_POWER_KEY.fullmatch(key)
+    if match:
+        owner, extra, side = match.groups()
+        if extra:
+            return text(f'field.fan_extra_zero_rpm_{side}_power_w', curve=extra)
+        return text(f'field.fan_zero_rpm_{side}_power_w', fan=owner)
     match = PERF_CF_KEY.fullmatch(key)
     if match:
         return text('field.perf_cf_' + match.group(2), domain=match.group(1).upper())
@@ -505,10 +515,11 @@ def fan_curve_hint(field, fields, values, language='en'):
 # (an Ada REL compare expression) hides nothing.
 RESOLVER_SECTIONS = {'equation_roles': 'voltage', 'evaluated_vmin': 'voltage',
                      'fixed_voltage': 'voltage', 'rail_follow_ov': 'voltage',
-                     'power': 'power', 'slot_power': 'power', 'connector_power': 'power',
+                     'power': 'power', 'turing_battery_limits': 'power', 'slot_power': 'power',
+                     'connector_power': 'power',
                      'connector_sum_power': 'power', 'output_ocp': 'current', 'input_current': 'current',
                      'memory': 'clocks', 'fans': 'fans', 'fan_zero_rpm': 'fans', 'fan_closed_loop': 'fans',
-                     'fan_zero_rpm_temperatures': 'fans',
+                     'fan_zero_rpm_temperatures': 'fans', 'fan_zero_rpm_power': 'fans',
                      'dram_offset_points': 'clocks', 'gpc_curve_offset': 'clocks',
                      'max_operating_temperature': 'power', 'factory_clocks': 'clocks',
                      'perf_cf_controllers': 'advanced', 'lpwr_features': 'advanced'}

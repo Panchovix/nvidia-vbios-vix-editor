@@ -2412,7 +2412,7 @@ class FanCoolerTests(unittest.TestCase):
         fields = descriptors(image)
         keys = [f'{p}_zero_rpm_{side}_temp_c' for p in self.TEMPS for side in ('low', 'high')]
         # Channels 0/1 and the curves 4/5: not the stored third channel, nor the placeholder.
-        self.assertEqual(sorted(k for k in fields if '_zero_rpm_' in k), sorted(keys))
+        self.assertEqual(sorted(k for k in fields if '_zero_rpm_' in k and k.endswith('_temp_c')), sorted(keys))
         low, high = fields['fan_1_zero_rpm_low_temp_c'], fields['fan_1_zero_rpm_high_temp_c']
         self.assertEqual((low['current'], low['bounds']['minimum'], low['bounds']['maximum'], low['units'],
                           low['editable'], low['experimental'], low['opt_in'], low['fan_policy'], low['fan_channel']),
@@ -2492,7 +2492,7 @@ class FanCoolerTests(unittest.TestCase):
                                 ('byte 46', extra + 46, b'\xff')):
             with self.subTest(case=name):
                 image = from_bytes(repair_fixture(bytearray(blob[:at] + value + blob[at + len(value):])))
-                keys = {k for k in descriptors(image) if '_zero_rpm_' in k}
+                keys = {k for k in descriptors(image) if '_zero_rpm_' in k and k.endswith('_temp_c')}
                 self.assertEqual(keys, {f'{p}_zero_rpm_{side}_temp_c' for p in ('fan_1', 'fan_2', 'fan_extra_2')
                                         for side in ('low', 'high')})
                 with self.assertRaises(VbiosError) as exc:

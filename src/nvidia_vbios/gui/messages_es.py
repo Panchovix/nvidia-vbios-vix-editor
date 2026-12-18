@@ -35,6 +35,12 @@ MESSAGES_ES = MappingProxyType({'window_title': 'NVIDIA VBIOS — Editor de arch
                                          '(avanzado, experimental)'),
  'field.fan_extra_zero_rpm_high_temp_c': ('Curva adicional {curve}, parada en reposo: umbral superior '
                                           '(avanzado, experimental)'),
+ 'field.fan_zero_rpm_low_power_w': 'Ventilador {fan}, parada en reposo: potencia inferior (avanzado, experimental)',
+ 'field.fan_zero_rpm_high_power_w': 'Ventilador {fan}, parada en reposo: potencia superior (avanzado, experimental)',
+ 'field.fan_extra_zero_rpm_low_power_w': ('Curva adicional {curve}, parada en reposo: potencia inferior '
+                                          '(avanzado, experimental)'),
+ 'field.fan_extra_zero_rpm_high_power_w': ('Curva adicional {curve}, parada en reposo: potencia superior '
+                                           '(avanzado, experimental)'),
  'field.memory_point_follows_offset': ('El clock de memoria de {mhz} MHz sigue el offset de memoria '
                                        '(avanzado, experimental)'),
  'field.gpc_curve_offset_mhz': 'Offset de la curva GPC (avanzado, experimental)',
@@ -474,6 +480,11 @@ MESSAGES_ES = MappingProxyType({'window_title': 'NVIDIA VBIOS — Editor de arch
  'field.connector_current_threshold_max': ('Techo del umbral de corriente del canal de conector {connector} '
                                            '(avanzado, experimental)'),
  'field.notebook_base_tgp_w': 'TGP base del portátil',
+ 'field.power_battery_w': 'Límite de potencia con batería (avanzado, experimental)',
+ 'field.power_dnotifier_d2_w': 'Límite de potencia D-notifier D2 (avanzado, experimental)',
+ 'field.power_dnotifier_d3_w': 'Límite de potencia D-notifier D3 (avanzado, experimental)',
+ 'field.power_dnotifier_d4_w': 'Límite de potencia D-notifier D4 (avanzado, experimental)',
+ 'field.power_dnotifier_d5_w': 'Límite de potencia D-notifier D5 (avanzado, experimental)',
  'field.runtime_power_limit_unlock': ('Permitir cambiar el límite de potencia en uso (nvidia-smi -pl, '
                                       'Afterburner)'),
  'fan_minimum.lower_only': ('Está guardado sobre el valor de la speed table de la ROM, así que solo puede bajar, a '
@@ -573,6 +584,8 @@ MESSAGES_ES = MappingProxyType({'window_title': 'NVIDIA VBIOS — Editor de arch
                                   'plantilla revisada, así que la parada en reposo no se puede activar.'),
  'reason.fan_zero_rpm_temps_off': ('La parada en reposo es de solo lectura en esta ROM, así que sus umbrales '
                                    'quedan como están guardados.'),
+ 'reason.fan_zero_rpm_power_off': ('La parada en reposo es de solo lectura en esta ROM, así que sus umbrales de '
+                                   'potencia quedan como están guardados.'),
  'reason.fan_closed_loop_cooler': ('Esta ROM guarda sus filas de ventilador como las ROM ASUS XOC y MSI Lightning de '
                                    'la RTX 5090, que vienen con el control por RPM desactivado; ninguna ROM con ese '
                                    'valor lo trae activado, así que el editor lo deja como está. Desactivado, un '

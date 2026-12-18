@@ -981,6 +981,99 @@ def power(image, parser):
         [] if base is None else [notebook_base_tgp(image, parser, tgp, base)]) + runtime_power_limit(image, parser)
 
 
+TURING_BATTERY_FIRMWARE_EVIDENCE = {
+    'kind': 'static-firmware-analysis', 'source': 'GSP-RM firmware 621.01 (gsp_tu10x.bin), power policy table parser',
+    'observation': 'the TGP row of a Turing notebook image keeps a battery limit at row bytes 30..33 (mW) that the '
+                   'driver requests only while the laptop runs on battery (client 0xfc), and the header keeps the '
+                   'D-notifier levels D2..D5 in the four dwords after the D-notifier byte (bytes 14..29), which apply '
+                   'when the platform sets that level; the lowest request on the TGP row wins, so a value above the '
+                   'TGP ceiling has no effect'}
+TURING_BATTERY_CORPUS_EVIDENCE = {
+    'kind': 'structural-table', 'source': 'Turing notebook and Max-Q images of the corpus and the GitHub issue 43 image',
+    'observation': 'every Turing notebook image stores a battery limit of 30 to 50 W and D2..D5 levels that never rise '
+                   'from one level to the next, between 5 and 50 W: 41 W and 30/20/20/10 W on an RTX 2070 Laptop GPU '
+                   '(10de:1f14), 30 W and 30/30/20/10 W on a GTX 1660 Ti Laptop GPU (10de:2191); desktop images store '
+                   'zeros there'}
+TURING_BATTERY_OWNER_EVIDENCE = {
+    'kind': 'owner-report', 'set_tested': False,
+    'source': 'GitHub issue 43: GTX 1660 Ti Max-Q laptop (ASUS ROG Zephyrus G14 2020, Windows, driver 616.92)',
+    'observation': 'on battery or USB-C power the driver reports a 30 W current power limit against a 60 W requested '
+                   'and default limit; the image stores 30 W as both the battery limit and D2'}
+DNOTIFIER_LEVELS = (2, 3, 4, 5)
+BATTERY_LIMIT_SEMANTICS = 'stored-notebook-battery-limit'
+DNOTIFIER_SEMANTICS = 'stored-notebook-dnotifier-limit'
+TURING_BATTERY_RISK = ('the battery, the power adapter, the VRM and the cooling were sized for the stock values; the '
+                       'signed hash list over this table is left stale, as with the other Turing power fields; not '
+                       'hardware-tested')
+
+
+@registry.register
+def turing_battery_limits(image, parser):
+    """Turing notebook images: the TGP row's battery limit and the D-notifier levels D2..D5, u32 mW.
+
+    The battery limit is TGP row bytes 30..33, the levels the power header bytes 14..29 (the four dwords after
+    the D-notifier byte), both decoded by GSP-RM 621.01 (TURING_BATTERY_FIRMWARE_EVIDENCE). Offered where
+    power_rows reads the notebook header (D-notifier row = TGP row) and the values are nonzero. Each value stays
+    between the TGP row minimum and maximum (power_min_w, at least 1 W, and power_max_w: the lowest request wins,
+    so more has no effect), and the levels stay falling (D2 >= D3 >= D4 >= D5, one ordering group, so they can
+    move together). Every duplicate chain is written. Opt-in and experimental; Ampere, Ada and GB20x laptops store
+    D-levels too but are not offered.
+    """
+    if not isinstance(parser, TableRom) or not turing(parser):
+        return []
+    try:
+        rows = parser.power_rows()
+    except FormatError:
+        return []
+    if not parser.notebook_power:
+        return []
+    tgp = rows[parser.tgp_index]
+    floor, ceiling = max(tgp['minimum_raw'], 1000), tgp['maximum_raw']
+    header = parser.pointer('P', 0x2C)
+    battery_at = tgp['offset'] + 30
+    battery = struct.unpack_from('<I', parser.blob, battery_at)[0]
+    levels = list(struct.unpack_from('<4I', parser.blob, header + 14))
+    writable = can_edit(image, parser)
+    evidence = [TURING_BATTERY_FIRMWARE_EVIDENCE, TURING_BATTERY_CORPUS_EVIDENCE, TURING_BATTERY_OWNER_EVIDENCE]
+    result = []
+    if battery:
+        editable = writable and floor <= ceiling
+        result.append(field(
+            'power_battery_w', 'Battery power limit', 'W', battery / 1000, floor / 1000, ceiling / 1000, editable,
+            [dict(e) for e in evidence], offsets=parser.copy_offsets(battery_at, 4) if editable else (),
+            encoding='<I' if editable else '', scale=1000, stored_units='mW', experimental=True, opt_in=True,
+            value_semantics=BATTERY_LIMIT_SEMANTICS, policy_indices=[parser.tgp_index],
+            writable_status=None if editable else 'unsupported',
+            reason='experimental, opt-in: the TGP row\'s own limit (row bytes 30..33), which the driver requests '
+                   'only on battery; the running limit is the lowest request on the row, so the D-notifier levels '
+                   'and the platform can still hold it lower; kept between power_min_w (at least 1 W) and '
+                   'power_max_w, above which it has no effect; ' + TURING_BATTERY_RISK))
+    if all(levels):
+        for i, level in enumerate(DNOTIFIER_LEVELS):
+            upper = ceiling if i == 0 else levels[i - 1]
+            lower = floor if i == 3 else levels[i + 1]
+            # The bounds come from the neighbours even when the stored levels do not fall, so a joint request
+            # that leaves them out of order is refused on the result.
+            editable = writable and lower <= upper and all(a >= b for a, b in zip(levels, levels[1:]))
+            result.append(field(
+                f'power_dnotifier_d{level}_w', f'D-notifier D{level} power limit', 'W', levels[i] / 1000,
+                lower / 1000, upper / 1000, editable, [dict(e) for e in evidence],
+                offsets=parser.copy_offsets(header + 14 + 4 * i, 4) if editable else (),
+                encoding='<I' if editable else '', scale=1000, stored_units='mW', experimental=True, opt_in=True,
+                ordering_group='notebook-dnotifier' if editable else None,
+                encoding_bounds=(floor / 1000, ceiling / 1000) if editable else None,
+                value_semantics=DNOTIFIER_SEMANTICS, dnotifier_level=level,
+                writable_status=None if editable else 'unsupported',
+                reason=f'experimental, opt-in: the power limit of D-notifier level D{level} (power header bytes '
+                       f'{14 + 4 * i}..{17 + 4 * i}), which applies while the laptop\'s platform sets that level '
+                       '(on battery, or to protect the battery or the cooling); the levels stay falling from D2 to '
+                       'D5, between power_min_w (at least 1 W) and power_max_w; raising them removes part of the '
+                       'protection the platform asks for; ' + TURING_BATTERY_RISK
+                       if editable else
+                       'read-only: the stored D-notifier levels do not fall from D2 to D5'))
+    return result
+
+
 SENSE_LEVEL_EVIDENCE = {
     'kind': 'owner-observation', 'source': 'RTX PRO 6000 Blackwell Max-Q, stock image',
     'observed': '300 W maximum with the bundled 2x8-pin adapter, 325 W with a native 12V-2x6 cable or a 3x8 or '
@@ -5023,6 +5116,111 @@ def fan_zero_rpm_temperatures(image, parser):
                        'bit 1 set (word 44 or word 42 zero, or dword 38 below dword 34)' if not accepted else
                        f'read-only: the upper temperature of the {owner} fan policy entry is above 110 C, outside '
                        'the reviewed shape'))
+    return result
+
+
+FAN_ZERO_RPM_POWER_FIRMWARE_EVIDENCE = {
+    'kind': 'static-firmware-analysis',
+    'source': 'GSP-RM firmware 615.78.08 (gsp_ga10x.bin), fan policy entry parser and validator (0x1b20c44)',
+    'observation': 'bytes 34..41 are two u32 values the parser keeps with the zero RPM temperatures, words 42 and 44 '
+                   'and byte 46; with flag bit 1 set and byte 46 other than 0xff the validator requires dword 38 >= '
+                   'dword 34 and word 42 nonzero; the comparison against a measured power runs in the fan '
+                   'controller, outside GSP-RM, so the units (mW), the power reading (byte 46 most likely names '
+                   'power channel 0) and which value stops and which starts the fans are inferred'}
+FAN_ZERO_RPM_POWER_CORPUS_EVIDENCE = {
+    'kind': 'structural-table', 'source': 'GB20x, Ada and Ampere VBIOS corpus and two RTX 5090 D owner images',
+    'observation': 'every entry with a fan-stop block stores two rising u32 values at bytes 34..41, with word 42 61 '
+                   'or 184, word 44 5000 and byte 46 0: 50000/100000 on most GeForce GB202 images, 50000/60000 on '
+                   'an RTX 5090 D Vanguard, 30000/100000 on the RTX 5090 FE and the RTX PRO boards, 90000/100000 on '
+                   'the RTX 5080 and 5070 Ti; Ada and Ampere store lowers of 20000 to 350000 and uppers of 50000 to '
+                   '1300000; the RTX PRO 6000 Max-Q stores zeros and 0xff (no power gate)'}
+FAN_ZERO_RPM_POWER_OWNER_EVIDENCE = {
+    'kind': 'owner-report', 'set_tested': False,
+    'source': 'GitHub issue 46: RTX 5090 D V2 and RTX 5090 D Vanguard owners (Windows)',
+    'observation': 'the Vanguard image stores an upper of 60000 and its fans start as soon as the board draws 60 W, '
+                   'also at 30 C; the RTX 5090 D V2 image stores a lower of 50000 and its fans kept turning after a '
+                   'game while NVIDIA Instant Replay held the idle draw above about 50 W; its owner reports that a '
+                   'copy with a raised value (made with a third-party build) let them stop there'}
+# Each power threshold goes up to 200 % of the value the ROM stores (the range chosen for these thresholds).
+FAN_ZERO_RPM_POWER_FACTOR = 2
+FAN_ZERO_RPM_POWER_FLOOR = 1000  # mW: the lower stays at 1 W or more
+FAN_ZERO_RPM_POWER_SEMANTICS = ('stored-fan-zero-rpm-lower-power', 'stored-fan-zero-rpm-upper-power')
+FAN_ZERO_RPM_POWER_OFF_REASON = ('read-only: fan_zero_rpm is read-only on this image (see its reason), so the editor '
+                                 'leaves the zero RPM power thresholds as stored')
+
+
+@registry.register
+def fan_zero_rpm_power(image, parser):
+    """GB20x, Ada and Ampere: the power pair at bytes 34..41 of each enabled fan policy entry, u32 mW (inferred).
+
+    Next to the temperature pair the fan-stop block stores two rising u32 values that GSP-RM only validates
+    (FAN_ZERO_RPM_POWER_FIRMWARE_EVIDENCE); owner reports (GitHub issue 46) fit idle fans that stop only below the
+    lower value (and the lower temperature) and start again above the upper one (or the upper temperature).
+    Each active channel entry and each extra curve gets its own pair, numbered as the temperature pairs
+    (fan_stop_owners), offered only where the entry stores a power gate: fan_stop_parameters (so byte 46 is not
+    0xff) and a pair above 0. An edit keeps the pair rising, the lower from 1 W, and each value at most 200 % of
+    the value the image stores (the stock value on an unedited image), also when both are requested together
+    (encoding bounds). Editable where the temperature pair is: fan_stop_accepted, and on Ada and Ampere where
+    fan_zero_rpm is offered. Writes go to every duplicate image chain and to each unused copy of the entry
+    (policy_mirrors). Opt-in and experimental: not hardware-tested by the maintainer. Turing gets no field.
+    """
+    if not isinstance(parser, (BlackwellRom, TableRom)) or turing(parser):
+        return []
+    table = parser.fan_coolers()
+    if table is None:
+        return []
+    if isinstance(parser, BlackwellRom):
+        offered = True
+    else:
+        switch = legacy_fan_stop(parser)
+        offered = switch is not None and switch['reason'] is None
+    writable = can_edit(image, parser)
+    evidence = [FAN_ZERO_RPM_POWER_FIRMWARE_EVIDENCE, FAN_ZERO_RPM_POWER_CORPUS_EVIDENCE,
+                FAN_ZERO_RPM_POWER_OWNER_EVIDENCE]
+    result = []
+    for prefix, name, owner, entry, extra in fan_stop_owners(table):
+        base = entry['policy_offset']
+        if not fan_stop_parameters(parser.blob, base):
+            continue
+        at = base + 34
+        low, high = struct.unpack_from('<II', parser.blob, at)
+        accepted = fan_stop_accepted(parser.blob, base)
+        copied, copies = policy_copy_note(table, [entry])
+        rising = 0 < low <= high
+        # A stored pair with the same lower and upper (an Ada image stores 100000/100000) shows as stored; an
+        # edit keeps it rising, so its lower goes below the upper and its upper above the lower.
+        ranges = {'low': (FAN_ZERO_RPM_POWER_FLOOR, min(high - 1, FAN_ZERO_RPM_POWER_FACTOR * low)),
+                  'high': (low + 1, FAN_ZERO_RPM_POWER_FACTOR * high)}
+        inside = offered and accepted and rising and all(lo <= hi for lo, hi in ranges.values())
+        editable = inside and writable
+        for side, word, current, offset in (('low', 'lower', low, at), ('high', 'upper', high, at + 4)):
+            lo, hi = ranges[side]
+            offsets, _ = chain_copies(parser, policy_mirrors(entry, offset), 4)
+            key = f'{prefix}_zero_rpm_{side}_power_w'
+            result.append(field(
+                key, f'{name} zero RPM {word} power', 'W', current / 1000,
+                lo / 1000 if editable else None, hi / 1000 if editable else None, editable,
+                [dict(e) for e in evidence],
+                offsets=offsets if editable else (), encoding='<I' if editable else '', scale=1000,
+                stored_units='mW', experimental=True, opt_in=True,
+                ordering_group=f'fan-stop-power-{entry["index"]}' if editable else None,
+                encoding_bounds=((FAN_ZERO_RPM_POWER_FLOOR / 1000, FAN_ZERO_RPM_POWER_FACTOR * current / 1000)
+                                 if editable else None),
+                writable_status=None if editable else 'unsupported',
+                value_semantics=FAN_ZERO_RPM_POWER_SEMANTICS[side == 'high'], fan_policy=entry['index'],
+                **extra, **copies,
+                reason=(f'experimental, opt-in: the {word} of the two power values (bytes 34..41, most likely mW) of '
+                        f'the {owner} fan policy entry, next to its zero RPM temperatures; idle fans most likely stop '
+                        'only below the lower value and the lower temperature, and start again above the upper value '
+                        'or the upper temperature, so the temperatures still start them; the lower stays at 1 W or '
+                        'more and below the upper, and each value at most 200 % of the value this ROM stores (the '
+                        'stock value on an unedited ROM, the edited one on a copy); which power reading the fan '
+                        f'controller compares is not known; not hardware-tested{copied}'
+                        if inside else
+                        FAN_ZERO_RPM_POWER_OFF_REASON if not offered else
+                        f'read-only: the {owner} fan policy entry stores a fan-stop block GSP-RM would refuse with '
+                        'bit 1 set (word 44 or word 42 zero, or dword 38 below dword 34)' if not accepted else
+                        f'read-only: the {owner} fan policy entry stores no rising power pair above 1 W')))
     return result
 
 

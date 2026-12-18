@@ -3,6 +3,11 @@
 One line per change. What each change does, where it applies and what was tested is in the
 [changelog details](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/docs/changelog-details.md).
 
+## 0.1.53
+
+- Fans: zero RPM power thresholds as experimental fields, up to 200 % of stock (issue #46, jiangwwwei, pacopepepipo).
+- RTX 20 / GTX 16 laptops: battery power limit and D-notifier D2-D5 limits as experimental fields (issue #43, 2302937852-svg).
+
 ## 0.1.52
 
 - Ada laptops, GeForce and RTX Ada: the loader payload fits via the unused FWSEC_DBG slot (idea SimphiweGithub, test Soulize).

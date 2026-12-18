@@ -34,6 +34,13 @@ after ticking **Show advanced XOC-style fields**.
   is accepted and whether the limit holds (`nvidia-smi -q -d POWER`, on the charger and on battery). To test a higher
   limit, raise only `power_max_w` (for example from 115 to 130 W), set the slider above 100 % and report the power
   drawn under load; a limit you set lasts until the driver loads again.
+- **Battery and D-notifier limits** (advanced, laptop images): `power_battery_w`, the TGP row's own limit the
+  driver requests only on battery, and `power_dnotifier_d2_w` to `power_dnotifier_d5_w`, the levels the laptop's
+  platform can set (on battery, or to protect the battery or the cooling). Each stays between `power_min_w` and
+  `power_max_w` and the levels keep falling from D2 to D5. The running limit is the lowest request on the TGP
+  row, so to find which one holds a laptop on battery, change one value at a time and read the current power
+  limit on battery (`nvidia-smi -q -d POWER`). Not tested on hardware. A memory clock cap on battery (P5) is
+  most likely the laptop's or the driver's choice, not one of these tables.
 - **Per-input power limits** (desktop and workstation images): `slot_power_max_w` / `slot_power_rated_w` for
   the PCIe slot (on one MSI GTX 1650 the slot row has the board power's class; the same fields edit it), and
   `connector_N_power_max_w` / `connector_N_power_rated_w` for each external 12 V connector
