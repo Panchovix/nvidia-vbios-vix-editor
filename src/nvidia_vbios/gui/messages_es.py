@@ -365,6 +365,9 @@ MESSAGES_ES = MappingProxyType({'window_title': 'NVIDIA VBIOS — Editor de arch
                      '110 W aquí (de 95 W), el TGP base subido de 150 a 165 W y un techo de 190 W, el límite en uso '
                      'pasó de 175 a unos 185 W. Subir la potencia por defecto al arrancar y el techo sin el TGP base '
                      'lo dejó en 175 W.',
+ 'notebook.ada_base_tgp': 'Posible potencia base antes de Dynamic Boost. Su efecto en Ada aún no se ha probado. '
+                          'Debe quedar entre la potencia por defecto al arrancar y el techo. El portátil puede '
+                          'imponer un límite menor.',
  'notebook.base_tgp': 'Probado en una RTX 5090 Laptop GPU, donde se comportó como el TGP base al que Dynamic Boost '
                       'le suma su boost y subió el límite en uso solo junto con el techo y la potencia por defecto al '
                       'arrancar. Con 165 W aquí (de 150 W), un techo de 190 W y 110 W por defecto al arrancar (de 95 '

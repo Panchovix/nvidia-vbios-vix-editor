@@ -3,6 +3,15 @@
 What each change does, where it applies, what was tested and its risks. CHANGELOG.md lists the same
 changes, one line each, in the same order.
 
+## 0.1.54
+
+- **Ada laptops: Notebook base TGP.** Eligible 91-byte power policy rows now expose a separate
+  base power value under **Show advanced XOC-style fields**. The editor writes it in every bank
+  only on request. It must be between the boot default and the ceiling after the edit. On a
+  Zephyrus G16 RTX 4090 Laptop, a user verified the Windows override byte for byte and the driver
+  reported the new 175 W ceiling. The original 105 W base stayed unchanged. The effect of editing
+  the base itself remains untested on Ada. Shorter Ada rows have no such field.
+
 ## 0.1.53
 
 - **Fans: zero RPM power thresholds as experimental fields, up to 200 % of stock.** Next to the zero RPM

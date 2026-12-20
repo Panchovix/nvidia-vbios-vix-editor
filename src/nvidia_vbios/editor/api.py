@@ -60,7 +60,7 @@ ADVANCED_OBJECTS = {0xA8: PERF_CF_TABLE[-1], 0xAC: PERF_CF_POLICIES[-1],
 # The only requests that may change otherwise preserved power-row values:
 # canonical key -> preserved row attribute it may change. 'linked_limit' is
 # the opaque policy7 copy of the 12 V input limit and 'base_tgp' the notebook
-# base TGP (row 2 +73), each limited to its own bytes.
+# base TGP (GB20x +73 or Ada +87 in row 2), each limited to its own bytes.
 PRESERVATION_EXCEPTIONS = {'power_min_w': 'minimum_raw', 'power_default_w': 'default_raw',
                            'notebook_base_tgp_w': 'base_tgp', 'power_battery_w': 'battery_limit',
                            'input_current_rated_ma': 'default_raw',
@@ -310,14 +310,14 @@ def _zero_rpm_start(image, output, fans, reviewed, changes, ran):
 
 
 def _keep_notebook_base(parser, rebuilt, output, changes):
-    """A requested Blackwell notebook base TGP (row 2 +73) ends between the rated value and the ceiling of row 2.
+    """A requested notebook base TGP ends between the rated value and the ceiling of row 2.
 
     The base TGP bounds no other field, so only a request that includes it is checked. Alone its bounds are the
     stored rated value and ceiling; requested with them (ordering group board-power), a result outside that order
     is refused here, naming the base TGP with its range in the result. An edit without it may leave the base TGP
     outside that order: the field is then no longer recognized on the result.
     """
-    if 'notebook_base_tgp_w' not in changes or not isinstance(parser, BlackwellRom):
+    if 'notebook_base_tgp_w' not in changes:
         return
     from ..rom.errors import FormatError
     try:

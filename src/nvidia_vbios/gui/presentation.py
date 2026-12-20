@@ -301,16 +301,20 @@ def fixed_rated_notes(field, language='en'):
 
 
 def notebook_notes(field, family, language='en'):
-    """Notes of the board power fields of a GB20x notebook TGP layout (notebook_tgp).
+    """Notes for notebook TGP fields. The three-field hardware result is GB20x only.
 
     The platform requests the running limit, and on the one laptop tested it moved only with the ceiling, the
     boot default and the base TGP (notebook_base_tgp_w, an advanced field) raised together. The
     base TGP bounds no other field, but the ceiling and the boot default name it so the three go together
     wherever the user starts; the base TGP note adds its own bounds and the risk.
     """
-    if not field.get('notebook_tgp') or not (family or '').startswith('blackwell'):
+    if not field.get('notebook_tgp'):
         return []
     text, key = Messages(language), field['key']
+    if family == 'ada' and key == 'notebook_base_tgp_w':
+        return [text('notebook.ada_base_tgp')]
+    if not (family or '').startswith('blackwell'):
+        return []
     return ([text('notebook.ceiling')] if key == 'power_max_w' else
             [text('notebook.default')] if key == 'power_default_w' else
             [text('notebook.base_tgp')] if key == 'notebook_base_tgp_w' else [])

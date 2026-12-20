@@ -76,6 +76,10 @@ funcionando sin las dependencias gráficas.
    VRM, la refrigeración y el cargador del portátil se dimensionaron para el límite de
    fábrica. La ventana lo indica bajo los tres campos en las ROM RTX 50 con la disposición
    de portátil (entre las ROM revisadas, las RTX 5050, 5080 y 5090 Laptop GPU).
+   En portátiles Ada con la fila de TGP de 91 bytes reconocida, **TGP base del portátil** es experimental
+   y aparece al activar **Mostrar campos avanzados (estilo XOC)**. Al editarlo debe quedar entre la potencia
+   por defecto al arrancar y el techo resultantes. Cambiar solo el techo conserva la base. El efecto de
+   cambiar la base en Ada sigue sin probarse en hardware.
    Los valores de corriente de entrada de 12 V son valores guardados de
    la política, no corrientes seguras garantizadas; los límites del conector, del
    slot y de los cables siguen aplicando. **Temperatura máxima de funcionamiento**

@@ -6,8 +6,8 @@ the stricter general checks. Where the table parser understands the power, clock
 rail or fan variant, the values it reads through the relocated pointers must equal the
 source values; other tables rely on the byte accounting of verify_payload. Anything
 that does not verify is refused. Output is experimental: desktop payloads have
-loaded on an RTX 4090 (Windows loader), and no loader of this project has loaded an
-Ada laptop payload yet. Enrollment accepts it only with the full source ROM it is
+loaded on an RTX 4090 and the Windows loader verified an RTX 4090 Laptop override
+byte for byte. Enrollment accepts it only with the full source ROM it is
 reproduced from (lifecycle ARCHIVE_VERIFIED); it is a transport payload for a loader.
 
 Ada laptop images carry three laptop-only performance tables, so R_TAIL does not fit
@@ -22,7 +22,7 @@ from . import _ada_relocation as recipe
 
 REPRESENTATION = 'ada-relocated-v2'
 GSP_LIMIT = recipe.RECEIVER_LIMIT
-PROBES = ('power_rows', 'clock_ranges', 'rail_limits', 'rail_equations', 'fan_coolers')
+PROBES = ('power_rows', 'notebook_base_tgp', 'clock_ranges', 'rail_limits', 'rail_equations', 'fan_coolers')
 
 
 def _values(item):

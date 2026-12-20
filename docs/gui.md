@@ -81,7 +81,11 @@ only invoking the GUI loads it, so the CLI/core remain usable without `gi`.
    keep the base TGP at or below the ceiling, which stays the cap. Other laptops are not
    tested, and the laptop's VRM, cooling and power adapter were sized for the stock
    limit. The window notes this under the three fields on RTX 50 laptop ROMs with the
-   notebook layout (among the reviewed ROMs the RTX 5050, 5080 and 5090 Laptop GPU). The 12 V input
+   notebook layout (among the reviewed ROMs the RTX 5050, 5080 and 5090 Laptop GPU).
+   On Ada laptops with a reviewed 91-byte TGP row, **Notebook base TGP** is experimental and appears
+   under **Show advanced XOC-style fields**. An edit must stay between the resulting boot default and
+   ceiling. A ceiling edit alone preserves the base. Its effect on the running limit is untested on Ada.
+   The 12 V input
    current values are stored policy values, not hardware-safe ratings; connector,
    slot and cable limits still apply. **Max operating temperature** (Blackwell, Ada,
    Ampere and Turing, in the Power card; experimental, not hardware-tested) is the

@@ -117,7 +117,7 @@ The minimum editable OCP maximum is its unchanged factory rated/default value.
 | `slot_power_rated_w`, `slot_power_max_w` | PCIe slot power policy: row 19 (SFF), row 18 (5060 Ti), Ada and Ampere row 5, Turing row 3 | Reviewed row shapes only; [tested on hardware](#fields-tested-on-hardware) on GB20x, Ada and Ampere, experimental on Turing |
 | `connector_N_power_rated/max_w`, `connector_N_current_threshold_rated/max_ma` | Power policy and current hardware threshold of external 12 V connector sense channel N, numbered in power-row order; on Ada and GB20x the power policy of the auxiliary power connector input | Experimental except the Turing power policies ([tested on hardware](#fields-tested-on-hardware)): Ampere and Turing, current thresholds opt-in; Ada and GB20x (power only, opt-in), reviewed row shapes on the connector input channel |
 | `slot_current_threshold_rated/max_ma`, `nvvdd_power_threshold_rated/max_w` | Hardware-threshold policies (slot 12 V current; Ada NVVDD output power) | Experimental, opt-in; slot current on Ada, Ampere and Turing, NVVDD power on Ada and Ampere |
-| `notebook_base_tgp_w` | Row 2 +73 of the GB20x notebook layout, the base TGP that Dynamic Boost adds its boost to (as one RTX 5090 Laptop GPU behaved) | Opt-in (hidden in the GUI by default), GB20x notebook layout only; tested on hardware on one RTX 5090 Laptop GPU, so not experimental, where it raised the running limit only together with `power_default_w` and `power_max_w`; an edited value stays between `power_default_w` and `power_max_w`, which it does not bound |
+| `notebook_base_tgp_w` | Notebook base TGP, row 2 +73 on GB20x or +87 on the [extended Ada notebook layout](#ada-notebook-base-tgp) | Opt-in. Tested on one RTX 5090 Laptop GPU with the ceiling and boot default. Experimental on Ada. When requested, it must stay between the resulting default and ceiling. |
 | `runtime_power_limit_unlock` | TGP index of the power table header (3x byte 10, GB20x byte 22): 1 names the TGP row (row 2) there, 0 leaves it empty (`0xff`), as the laptop images ship, where current drivers refuse runtime power limit changes | Opt-in (hidden in the GUI by default), Turing (not experimental), Ampere and GB20x (experimental) notebook headers, not Ada; 0 gives back the stock bytes; hardware-tested on one RTX 2070 Laptop GPU (Turing, Windows) with the limits at stock, not on Ampere or GB20x; see [Runtime power limit switch](#runtime-power-limit-switch-runtime_power_limit_unlock-opt-in) |
 | `input_current_rated_ma`, `input_current_max_ma` | 12 V board input-current policy, row 9 (Ada: thresholds 0/1, rows 9/10) | Reviewed row shapes; [tested on hardware](#fields-tested-on-hardware) on GB20x (experimental when bound to an override profile) and, the ceiling only, on Ada; experimental on Ampere and for the Ada rated value |
 | `input_current_policy7_limit_ma` | Policy 7 limit linked to the 12 V input policy | Experimental, reviewed Blackwell row shape |
@@ -1475,7 +1475,8 @@ their own bounds, as before. Only a canonical `power_min_w`, `power_default_w`,
 a minimum or rated value, and only the
 canonical `input_current_policy7_limit_ma` binding may write row 7's opaque bytes
 61:65 (the canonical `notebook_base_tgp_w` binding, likewise, row 2's bytes 73:77 on the
-GB20x notebook layout, and the canonical `runtime_power_limit_unlock` binding the TGP index of the
+GB20x notebook layout or 87:91 on the extended Ada notebook layout, and the canonical
+`runtime_power_limit_unlock` binding the TGP index of the
 power table header). Any other binding with one of these keys fails with `INVALID_FIELD_EVIDENCE`.
 On GB20x desktop images the canonical `power_max_w` binding also changes the rated value
 of rows 2/7 (its `rated_policy_indices`); another ceiling binding or an alias that would
@@ -1773,9 +1774,8 @@ stock image byte for byte. The switch exists where:
   (0x13) is the only hash owner of byte 22; its hash, the directory digest and the image
   checksums are repaired. No driver did this on GB20x: R525 predates it, and the desktop TGP is
   another row (row 8, type 12), so there is no precedent.
-- **Ada** is left out on purpose for now: the one Ada laptop override reported to load (an RTX
-  4070 Laptop GPU, FWSEC_DBG relocation, another override tool) did not exercise the runtime
-  limit. Its laptop images have the same shape.
+- **Ada** is left out on purpose. The reported RTX 4070 and RTX 4090 Laptop overrides did not
+  exercise the runtime limit switch. Its laptop images have the same header shape.
 
 Any other header gets no field. With the switch on the header still reads as the notebook layout
 (`02 ff ff 02` like `ff ff ff 02`, `ff 02 02` like `ff ff 02`), so every power field keeps its row,
@@ -2753,6 +2753,27 @@ the video engine tables.
   1..4, the EI, PCIe (the driver's `RMDisableGpuASPMFlags` registry key covers ASPM), GC6
   and rail tables.
 
+## Ada notebook base TGP
+
+On Ada the advanced field `notebook_base_tgp_w` is experimental. It reads the final u32 in mW
+of the 91-byte class-1 TGP row 2, at +87 on a `30/34/5b` power table. The notebook and platform
+indices must point to row 2, channel 0 must measure board power, the class extension, row flags
+and policy parameters must match the reviewed layout, and the table must have no active profiles.
+The field is absent for a zero or out-of-range value, a shorter row or a desktop layout.
+The 620.85.02 GSP-RM parser maps this value to the same internal member as GB20x row 2 +73.
+
+The Windows loader verified a ceiling-only override on a Zephyrus G16 RTX 4090 Laptop (driver
+621.47). The driver reported a ceiling of 175 W instead of 125 W, but the boot default stayed at
+80 W, the base at 105 W and the observed running limit below the ceiling. A different 175 W ROM
+stored 150 W here and differed in other power and voltage policies. This comparison does not
+isolate the base's effect. An RTX 5000 Ada Laptop image stores 90 W here.
+
+Only a request for the base writes those four bytes in every copy. The resulting boot default
+must not exceed the requested base and the requested base must not exceed the resulting ceiling.
+Editing either partner alone preserves the base bytes, even if the field disappears until the
+range includes it again. The platform can still enforce a lower limit. No change to this field
+has been validated under load on Ada. This is independent of the runtime power limit switch.
+
 ## Ada fields
 
 Every Ada rule is structural and was checked on each image of the Ada corpus
@@ -2770,11 +2791,11 @@ table and three 0xff bytes instead of the 15-byte padding; that tail is also
 accepted as a checksum slot (see `editor-api.md`), so its fields are no longer
 all read-only. An Ada laptop payload uses the experimental FWSEC_DBG relocation of
 `ada-relocated-v2` (see `ada-runtime-representation.md`): one RTX 4070 Laptop GPU has
-loaded one through another override tool, and neither loader of this project has loaded
-one yet.
+loaded one through another override tool, and the Windows loader verified an RTX 4090
+Laptop override byte for byte.
 
 **Power policy table (BIT P+0x2C).** Versions `30/34/5b` and `30/32/53` share
-the 0x53-byte entry prefix (the larger variant adds zero bytes). `30/2c/4b` (RTX 4090
+the 0x53-byte entry prefix. The larger variant can store a notebook base TGP in its final dword. `30/2c/4b` (RTX 4090
 VBIOS 95.02.18) holds the first 0x2c header and 0x4b entry bytes of `30/32/53`; its
 policy rows are matched as the 0x53 rows they truncate (eight more zero bytes). The TGP row is
 header byte 10; notebook headers store `ff ff ff 02` in bytes 10..13 and name

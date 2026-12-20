@@ -240,13 +240,25 @@ ADA_NOTEBOOK_EVIDENCE = dict(
                                     'on channel 0',
     observation='row 2 has the identity of the desktop TGP row; stored minimum/rated/maximum match OEM laptop '
                 'TGP plus Dynamic Boost (for example 5/150/175 W on an RTX 4080 Laptop GPU)')
-ADA_NOTEBOOK_DEFAULT_REASON = ('experimental: stored notebook rated TGP; taken as the default power limit by '
-                               'structural analogy with the GB20x notebook layout, whose nvidia-smi Default Power '
-                               'Limit equals its rated value; no Ada laptop reading; the platform requests the '
-                               'running limit; not hardware-tested')
-ADA_NOTEBOOK_REASON = ('experimental: stored notebook TGP; the platform (Dynamic Boost, nvidia-powerd) requests the '
-                       'running limit and may keep it lower; an Ada laptop payload uses the experimental '
-                       'FWSEC_DBG relocation; not hardware-tested')
+ADA_NOTEBOOK_DEFAULT_REASON = ('experimental: stored notebook rated TGP; one RTX 4090 Laptop GPU reported the '
+                               'stored 80 W default before and after a ceiling edit; changing the default is untested')
+ADA_NOTEBOOK_REASON = ('experimental: stored notebook TGP ceiling; one RTX 4090 Laptop GPU reported the edited '
+                       '175 W ceiling but the platform kept the running limit lower')
+ADA_BASE_TGP_REASON = ('experimental, opt-in: inferred notebook base TGP before Dynamic Boost; changing this field '
+                       'on Ada has not been tested on hardware. Platform limits can still apply.')
+ADA_BASE_TGP_EVIDENCE = [
+    {'kind': 'static-firmware-analysis', 'source': 'GSP-RM 620.85.02 class-1 power policy parser',
+     'format': 'Ada 30/34/5b notebook TGP row 2 +87, u32 mW',
+     'observation': 'maps to the same descriptor member as GB20x notebook row 2 +73; '
+                    'the effect of an Ada edit is inferred', 'set_tested': False},
+    {'kind': 'structural-row-comparison', 'scope': 'RTX 4090 Laptop GPU and RTX 5000 Ada Laptop GPU',
+     'observation': '105 and 150 W on two different RTX 4090 Laptop images, 90 W on one RTX 5000 Ada Laptop image',
+     'set_tested': False},
+    {'kind': 'owner-report', 'scope': 'one RTX 4090 Laptop GPU, Windows 621.47',
+     'observation': 'the Windows loader verified a ceiling-only edit from 125 to 175 W; '
+                    'the stored base stayed at 105 W and the running limit stayed lower than the ceiling. '
+                    'The other 175 W ROM also differed in voltage and current policies.',
+     'set_tested': False}]
 # Ampere (GA10x): structural rules checked on the 35 images of the Ampere corpus.
 # No Ampere board runs here, so no Ampere value has a runtime reading or a boot.
 AMPERE_STRUCTURAL_EVIDENCE = {
@@ -847,6 +859,8 @@ def power(image, parser):
     else:
         tgp = rows[parser.tgp_index]
         notebook = parser.notebook_power
+        if notebook and ada(parser) and not profiles:
+            base = parser.notebook_base_tgp()
         policy_indices = (parser.tgp_index,)
         minimum = minimum_upper = tgp['default_raw']
         minimum_offsets = parser.copy_offsets(tgp['maximum_offset'] - 8, 4)
@@ -915,7 +929,7 @@ def power(image, parser):
             evidence = evidence + [dict(AMPERE_POWER_EVIDENCE)]
         default_evidence = evidence
     default_evidence = default_evidence + ([] if top else [dict(DEFAULT_LIMIT_EVIDENCE, **(
-        {'use': 'structural analogy only: no NVML or nvidia-smi reading of an Ada laptop exists'}
+        {'use': 'one RTX 4090 Laptop GPU reported the stored default of 80 W with both the 125 and 175 W ceilings'}
         if notebook and ada(parser) else
         {'use': 'one Ampere reading: on an RTX 3050 6GB Laptop GPU (Windows loader) the driver reported the edited '
                 'limit (70 W ceiling, 55 W default)'}
@@ -1115,20 +1129,30 @@ def level_entries(levels, policies, name):
 
 
 def notebook_base_tgp(image, parser, tgp, base):
-    """Opt-in base TGP of a Blackwell notebook layout (row 2 +73, BlackwellRom.notebook_base_tgp).
+    """Opt-in notebook base TGP (GB20x row 2 +73 or Ada row 2 +87).
 
     Bounded by the stored rated value and ceiling of row 2. It bounds neither of them: a request with
     it and them (ordering group board-power) keeps it between them in the result, and an edit without
-    it that leaves it outside them hides the field on the result, as BlackwellRom.notebook_base_tgp does.
+    it that leaves it outside them hides the field on the result.
     """
+    if ada(parser):
+        offsets = parser.copy_offsets(base['offset'], 4)
+        evidence = [dict(e) for e in ADA_BASE_TGP_EVIDENCE]
+        scope = 'Ada notebook TGP policy row 2 +87 in every chain; no override profiles'
+        reason = ADA_BASE_TGP_REASON
+    else:
+        offsets = [base['offset']]
+        evidence = [dict(NOTEBOOK_BASE_TGP_EVIDENCE), dict(NOTEBOOK_POWER_HARDWARE)]
+        scope = 'notebook TGP policy row 2 +73; no override profiles'
+        reason = NOTEBOOK_BASE_TGP_REASON
     return field('notebook_base_tgp_w', 'Notebook base TGP', 'W', base['value_raw'] / 1000,
                  tgp['default_raw'] / 1000, tgp['maximum_raw'] / 1000, can_edit(image, parser),
-                 [dict(NOTEBOOK_BASE_TGP_EVIDENCE), dict(NOTEBOOK_POWER_HARDWARE)], offsets=[base['offset']],
+                 evidence, offsets=offsets,
                  encoding='<I', scale=1000, stored_units='mW', policy_indices=[2],
                  value_semantics='stored-notebook-base-tgp',
-                 format_scope='notebook TGP policy row 2 +73; no override profiles',
+                 format_scope=scope,
                  opt_in=True, ordering_group='board-power', encoding_bounds=(0, 0x7FFFFFFF / 1000),
-                 reason=NOTEBOOK_BASE_TGP_REASON, notebook_tgp=True, **experimental_flag(parser, 'notebook_base_tgp_w'))
+                 reason=reason, notebook_tgp=True, **experimental_flag(parser, 'notebook_base_tgp_w'))
 
 
 def runtime_power_limit(image, parser):

@@ -273,9 +273,7 @@ def checksum_tail(blob, end, family):
 # this factor (owner's choice): half its value as a lower bound, twice it as an upper one.
 UNREACHED_PROFILE_FACTOR = 2
 # Families whose notebook power header gets the runtime power limit switch (TableRom.runtime_limit_slot). Ada
-# is left out for now: the only Ada laptop override reported to load (an RTX 4070 Laptop, FWSEC_DBG relocation)
-# did not exercise the runtime limit. Its notebook images have the same shape (the D-notifier row is the first
-# R525 class-1 row), so adding 'ada' enables it.
+# remains excluded: the reported Ada laptop overrides did not exercise this switch.
 RUNTIME_LIMIT_FAMILIES = ('turing', 'ampere')
 
 
@@ -415,6 +413,34 @@ class TableRom:
         if not total:
             raise FormatError('TGP policy does not read the total board power channel (class 2, rail 0xf5)')
         return rows
+
+    def notebook_base_tgp(self):
+        """Ada notebook TGP base candidate, row 2 +87 (u32 mW), on the reviewed 91-byte layout.
+
+        Power channel 0, row bounds and table extent are checked by power_rows. Only
+        the extended class-1 layout with the notebook and platform indices pointing
+        to that row has evidence for this last dword. Short entries have no such slot.
+        """
+        if self.family != 'ada':
+            return None
+        rows = self.power_rows()
+        table = self.pointer('P', 0x2C)
+        if (not self.notebook_power or self.tgp_index != 2 or self.power_entry_size != 0x5B or
+                self.blob[table + 38] != 2 or self.power_profiles()):
+            return None
+        row = rows[2]
+        at = row['offset']
+        # The class includes the low nibble of byte 66. Preserve the adjacent,
+        # unassigned dword and require the reviewed notebook policy parameters.
+        if (row['flags'] != 1 or self.blob[at + 66] != 0 or
+                self.blob[at + 34:at + 42] != bytes.fromhex('02 2b 07 85 0f 80 10 01') or
+                any(self.blob[at + 83:at + 87])):
+            return None
+        value = read(self.blob, '<I', at + 87)[0]
+        if not value or not row['default_raw'] <= value <= row['maximum_raw']:
+            return None
+        return dict(row=2, offset=at + 87, value_raw=value, rated_raw=row['default_raw'],
+                    maximum_raw=row['maximum_raw'])
 
     def runtime_limit_slot(self):
         """The TGP index byte (header byte 10) the runtime power limit switch writes, or None.

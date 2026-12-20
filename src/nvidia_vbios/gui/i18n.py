@@ -355,6 +355,8 @@ MESSAGES_EN = MappingProxyType({'window_title': 'NVIDIA VBIOS — File editor',
                      'watts as you raise the base TGP. On one RTX 5090 Laptop GPU, 110 W here (from 95 W) with the '
                      'base TGP raised from 150 to 165 W and a 190 W ceiling took the running limit from 175 to about '
                      '185 W. A raised boot default and ceiling without the base TGP left it at 175 W.',
+ 'notebook.ada_base_tgp': 'Inferred base power before Dynamic Boost. Its effect on Ada has not been tested. '
+                          'Keep it between the boot default and the ceiling. The laptop may enforce a lower limit.',
  'notebook.base_tgp': 'Tested on one RTX 5090 Laptop GPU, where it behaved like the base TGP that Dynamic Boost adds '
                       'its boost to and raised the running limit only together with the ceiling and the boot '
                       'default. With 165 W here (from 150 W), a 190 W ceiling and a 110 W boot default (from 95 W) '

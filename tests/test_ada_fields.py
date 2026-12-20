@@ -241,6 +241,97 @@ class AdaPowerTests(unittest.TestCase):
         self.assertTrue(any('checksum padding' in m for m in messages(image)))
 
 
+class AdaNotebookBaseTests(unittest.TestCase):
+    KEY = 'notebook_base_tgp_w'
+
+    def fixture(self, *, variant=0x5B, notebook=True, base=105000, copies=2):
+        blob = synthetic_rom(copies=copies, power_variant=variant, notebook=notebook)
+        p = backend(from_bytes(blob))
+        row = p.power_rows()[2]['offset']
+        blob = patched(blob, p.pointer('P', 0x2C) + 38, b'\x02')
+        blob = patched(blob, row + 2, struct.pack('<III', 5000, 80000, 125000))
+        blob = patched(blob, row + 34, bytes.fromhex('02 2b 07 85 0f 80 10 01'))
+        if variant == 0x5B:
+            blob = patched(blob, row + 87, struct.pack('<I', base))
+        return from_bytes(blob)
+
+    def test_only_the_reviewed_extended_notebook_policy_exposes_the_base(self):
+        image = self.fixture()
+        f = descriptors(image)[self.KEY]
+        self.assertEqual((f['current'], f['bounds']['minimum'], f['bounds']['maximum']), (105, 80, 125))
+        self.assertTrue(all(f[k] for k in ('editable', 'experimental', 'opt_in', 'notebook_tgp')))
+        self.assertEqual((f['units'], f['stored_units'], f['ordering_group']), ('W', 'mW', 'board-power'))
+        self.assertFalse(any(item['set_tested'] for item in f['evidence']))
+        self.assertIn('inferred', f['reason'])
+        from nvidia_vbios.gui.presentation import notebook_notes, row_title
+        for language, label in [('en', 'Notebook base TGP'), ('es', 'TGP base del portátil')]:
+            self.assertEqual(row_title(f, language), (label, True))
+            note, = notebook_notes(f, 'ada', language)
+            self.assertIn('Ada', note)
+            self.assertNotIn('5090', note)
+        for base in (80000, 125000):
+            self.assertEqual(descriptors(self.fixture(base=base))[self.KEY]['current'], base / 1000)
+        for kwargs in ({'variant': 0x53}, {'variant': 0x4B}, {'notebook': False},
+                       {'base': 0}, {'base': 79999}, {'base': 125001}):
+            with self.subTest(kwargs=kwargs):
+                self.assertNotIn(self.KEY, descriptors(self.fixture(**kwargs)))
+        p = backend(image)
+        row = p.power_rows()[2]['offset']
+        for offset in (p.pointer('P', 0x2C) + 38, row + 34, row + 66, row + 83):
+            with self.subTest(offset=offset):
+                changed = from_bytes(patched(image.blob, offset, b'\x03'))
+                self.assertNotIn(self.KEY, descriptors(changed))
+        self.assertNotIn(self.KEY, descriptors(from_bytes(sense_profiles(image.blob))))
+        self.assertNotIn('runtime_power_limit_unlock', descriptors(image))
+
+    def test_exact_copies_reversible_joint_edit_and_extension_guard(self):
+        for copies in (1, 2):
+            image = self.fixture(copies=copies)
+            p = backend(image)
+            at = p.power_rows()[2]['offset'] + 87
+            offsets = p.copy_offsets(at, 4)
+            self.assertEqual(len(offsets), copies)
+            edited = edit(image, {self.KEY: '100.125'})
+            self.assertTrue(edited.manifest['integrity']['valid'])
+            self.assertEqual(edited.blob, patched(image.blob, at, struct.pack('<I', 100125)))
+            self.assertEqual(edit(edited.image, {self.KEY: 105}).blob, image.blob)
+            joint = edit(image, {'power_max_w': 130, self.KEY: 128, 'power_default_w': 110})
+            self.assertEqual(descriptors(joint.image)[self.KEY]['current'], 128)
+            self.assertEqual(edit(joint.image, {self.KEY: 105, 'power_default_w': 80, 'power_max_w': 125}).blob,
+                             image.blob)
+            raised = edit(image, {'power_max_w': 175})
+            self.assertEqual(descriptors(raised.image)[self.KEY]['current'], 105)
+            lower = edit(image, {'power_max_w': 90})
+            self.assertNotIn(self.KEY, descriptors(lower.image))
+            self.assertEqual(edit(lower.image, {'power_max_w': 125}).blob, image.blob)
+        for binding, key, error in ((custom_registry(self.KEY, (at,)), self.KEY, 'INVALID_FIELD_EVIDENCE'),
+                                    (custom_registry('alias', offsets), 'alias', 'PRESERVED_FIELD_CHANGED')):
+            with self.assertRaises(VbiosError) as exc:
+                edit(image, {key: 99}, field_registry=binding)
+            self.assertEqual(exc.exception.code, error)
+
+    def test_import_holds_the_ada_base_and_ceiling_together_until_opted_in(self):
+        from nvidia_vbios.editor import import_fields
+        image = self.fixture()
+        donor = edit(image, {'power_max_w': 140, self.KEY: 135}).image
+        report, _ = import_fields(image, donor, ['power'])
+        self.assertEqual(report['changes'], {})
+        report, result = import_fields(image, donor, ['power'], include_opt_in=True)
+        self.assertEqual(report['changes'], {'power_max_w': 140, self.KEY: 135})
+        self.assertEqual(result.blob, donor.blob)
+
+    def test_limits_are_checked_against_the_result(self):
+        image = self.fixture()
+        for changes, bounds in (({self.KEY: 79}, (80, 125)), ({self.KEY: 126}, (80, 125)),
+                                ({self.KEY: 90, 'power_default_w': 95}, (95, 125)),
+                                ({self.KEY: 120, 'power_max_w': 110}, (80, 110))):
+            with self.subTest(changes=changes), self.assertRaises(VbiosError) as exc:
+                edit(image, changes)
+            self.assertEqual((exc.exception.code, exc.exception.details['field']), ('OUT_OF_BOUNDS', self.KEY))
+            reported = exc.exception.details['bounds']
+            self.assertEqual((reported['minimum'], reported['maximum']), bounds)
+
+
 class AdaShortPowerTableTests(unittest.TestCase):
     """30/2c/4b: rows are matched as the 0x53 rows they truncate; other header/entry pairs stay refused."""
 

@@ -178,6 +178,10 @@ they are copied as stored numbers, so check that this board's hardware can take 
   are not tested. The laptop's VRM, cooling and power adapter were sized for the stock
   limit, and a battery that drains while plugged in under full CPU and GPU load means the
   adapter falls short. The fans belong to the laptop, not to the image.
+  On some RTX 40 and RTX Ada laptop ROMs the advanced **Notebook base TGP** field is experimental.
+  It requires the reviewed 91-byte policy layout and stays between the boot default and the ceiling
+  when edited. The Windows loader verified a ceiling-only edit on one RTX 4090 Laptop. Changing the base
+  itself has not been tested on Ada.
   On one RTX 3050 6GB Laptop GPU (Ampere, on
   Windows) a lowered power ceiling applied, and raising the boot default together with the
   ceiling let it draw above its stock limit; on one RTX 3050 Ti Laptop GPU the same change

@@ -313,6 +313,48 @@ class GtkSmokeTests(unittest.TestCase):
                     finally:
                         window.close()
 
+    def test_ada_notebook_base_uses_the_experimental_note_and_joint_preview(self):
+        import gi
+        gi.require_version('Gtk', '4.0')
+        from gi.repository import Gio, GLib, Gtk
+        from nvidia_vbios.gui.app import EditorWindow, texts
+        from test_ada_fields import AdaNotebookBaseTests
+        app = Gtk.Application(application_id='org.nvidia_vbios.AdaBaseSmoke', flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.assertTrue(app.register(None))
+        context = GLib.MainContext.default()
+
+        def until(done):
+            deadline = time.monotonic() + 15
+            while not done():
+                while context.pending():
+                    context.iteration(False)
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(.01)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'notebook.rom'
+            path.write_bytes(AdaNotebookBaseTests().fixture().blob)
+            key = 'notebook_base_tgp_w'
+            for language in ('en', 'es'):
+                with self.subTest(language=language):
+                    window = EditorWindow(app, path, language)
+                    window.present()
+                    try:
+                        until(lambda: not window.busy and window.controller.document is not None)
+                        self.assertNotIn(key, window.entries)
+                        window.advanced_toggle.set_active(True)
+                        self.assertNotIn('runtime_power_limit_unlock', window.entries)
+                        self.assertEqual(window.entries[key].get_text(), '105')
+                        self.assertIn(window.text('notebook.ada_base_tgp'), list(texts(window.rows[key]['row'])))
+                        window.entries[key].set_text('130')
+                        until(lambda: not window.verifying)
+                        self.assertIn('invalid', window.rows[key]['row'].get_css_classes())
+                        window.entries['power_max_w'].set_text('140')
+                        until(lambda: not window.verifying and not window.dirty)
+                        self.assertEqual(window.controller.document.changes, {key: '130', 'power_max_w': '140'})
+                    finally:
+                        window.close()
+
     def test_shared_vmin_notes_and_separate_gpc_offset_in_both_languages(self):
         import gi
         gi.require_version('Gtk', '4.0')

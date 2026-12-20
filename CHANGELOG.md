@@ -3,6 +3,10 @@
 One line per change. What each change does, where it applies and what was tested is in the
 [changelog details](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/docs/changelog-details.md).
 
+## 0.1.54
+
+- Ada laptops: experimental Notebook base TGP on reviewed 91-byte notebook power rows.
+
 ## 0.1.53
 
 - Fans: zero RPM power thresholds as experimental fields, up to 200 % of stock (issue #46, jiangwwwei, pacopepepipo).
