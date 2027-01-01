@@ -495,7 +495,7 @@ fn version_help_and_rejected_commands() {
     assert!(ver.stderr.is_empty());
     let lines: Vec<String> = ver.stdout_str().lines().map(ToString::to_string).collect();
     assert_eq!(lines[0], format!("nvbios {}", env!("CARGO_PKG_VERSION")));
-    assert_eq!(lines[1], "Copyright (C) 2026 panchovix");
+    assert_eq!(lines[1], "Copyright (C) 2026-2027 panchovix");
     assert_eq!(
         lines[2],
         "License GPL-3.0-or-later <https://www.gnu.org/licenses/gpl-3.0.html>"

@@ -317,7 +317,7 @@ jobs:
               CompanyName      = 'panchovix'
               ProductName      = 'NVIDIA VBIOS Vix Editor'
               FileDescription  = $spec.Description
-              LegalCopyright   = 'Copyright (C) 2026 panchovix'
+              LegalCopyright   = 'Copyright (C) 2026-2027 panchovix'
               OriginalFilename = "$name.exe"
               InternalName     = $name
               FileVersion      = $env:RELEASE_VERSION

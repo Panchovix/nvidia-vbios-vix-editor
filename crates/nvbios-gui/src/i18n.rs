@@ -249,7 +249,7 @@ pub const MESSAGES_EN: &[(&str, &str)] = &[
     ("linux_equivalent", "As in MSI Afterburner · Linux (nvidia-settings): {value} MHz"),
     ("factory_offset_on", "turns on a factory offset that is off in this ROM (not tested on such ROMs)"),
     ("copy_note", "Saving creates a new ROM + JSON manifest. Not validated on hardware."),
-    ("license_note", "NVIDIA VBIOS Vix Editor {version} · Copyright (C) 2026 panchovix · Free software under the GNU GPL v3 or later, with NO WARRANTY. License and source code: https://github.com/Panchovix/nvidia-vbios-vix-editor"),
+    ("license_note", "NVIDIA VBIOS Vix Editor {version} · Copyright (C) 2026-2027 panchovix · Free software under the GNU GPL v3 or later, with NO WARRANTY. License and source code: https://github.com/Panchovix/nvidia-vbios-vix-editor"),
     ("save", "Save Copy…"),
     ("heading", "File editor · Saving creates a copy"),
     ("open_prompt", "Open a ROM to inspect its identity and format."),
@@ -674,7 +674,7 @@ pub const MESSAGES_ES: &[(&str, &str)] = &[
     ("linux_equivalent", "Como en MSI Afterburner · En Linux (nvidia-settings): {value} MHz"),
     ("factory_offset_on", "activa un offset de fábrica que está apagado en esta ROM (sin probar en esas ROM)"),
     ("copy_note", "Guardar crea una ROM nueva + manifiesto JSON. Sin validación en hardware."),
-    ("license_note", "NVIDIA VBIOS Vix Editor {version} · Copyright (C) 2026 panchovix · Software libre bajo la GNU GPL v3 o posterior, SIN GARANTÍA. Licencia y código fuente: https://github.com/Panchovix/nvidia-vbios-vix-editor"),
+    ("license_note", "NVIDIA VBIOS Vix Editor {version} · Copyright (C) 2026-2027 panchovix · Software libre bajo la GNU GPL v3 o posterior, SIN GARANTÍA. Licencia y código fuente: https://github.com/Panchovix/nvidia-vbios-vix-editor"),
     ("save", "Guardar copia…"),
     ("heading", "Editor de archivos · Guardar crea una copia"),
     ("open_prompt", "Abre una ROM para inspeccionar su identidad y formato."),
@@ -1126,7 +1126,7 @@ mod tests {
             let note = Messages::new(lang).format("license_note", &[("version", "9.9.9")]);
             for part in [
                 "9.9.9",
-                "Copyright (C) 2026 panchovix",
+                "Copyright (C) 2026-2027 panchovix",
                 "GNU GPL v3",
                 warranty,
                 "https://github.com/Panchovix/nvidia-vbios-vix-editor",

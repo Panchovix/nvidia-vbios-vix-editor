@@ -24,7 +24,7 @@ BEGIN
             VALUE "FileDescription", "NVIDIA VBIOS Vix Editor"
             VALUE "FileVersion", "@VERSION@"
             VALUE "InternalName", "nvbios-editor"
-            VALUE "LegalCopyright", "Copyright (C) 2026 panchovix"
+            VALUE "LegalCopyright", "Copyright (C) 2026-2027 panchovix"
             VALUE "OriginalFilename", "nvbios-editor.exe"
             VALUE "ProductName", "NVIDIA VBIOS Vix Editor"
             VALUE "ProductVersion", "@VERSION@"

@@ -9,7 +9,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// GPLv3 notice printed by `--version`.
 pub const LICENSE_NOTICE: &str = concat!(
-    "Copyright (C) 2026 panchovix\n",
+    "Copyright (C) 2026-2027 panchovix\n",
     "License GPL-3.0-or-later <https://www.gnu.org/licenses/gpl-3.0.html>\n",
     "This is free software: you are free to change and redistribute it.\n",
     "There is NO WARRANTY, to the extent permitted by law."

@@ -185,7 +185,7 @@ editor and `vbios_override` patch this project builds on. Thanks also to @b00nza
 
 ## License
 
-Copyright (C) 2026 panchovix. GNU General Public License v3.0 or later (`GPL-3.0-or-later`), see
+Copyright (C) 2026-2027 panchovix. GNU General Public License v3.0 or later (`GPL-3.0-or-later`), see
 [LICENSE](LICENSE): you can use, study, change and share it, and changed versions you share must stay
 under the same license. There is no warranty, to the extent permitted by law.
 
