@@ -3,6 +3,12 @@
 One line per change. What each change does, where it applies and what was tested is in the
 [changelog details](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/docs/changelog-details.md).
 
+## 0.2.0
+
+- Native Rust rewrite: standalone `nvbios-editor` GUI (`iced` + `tiny-skia` CPU renderer) and `nvbios` CLI replacing the Python/GTK4/Nuitka runtime with zero Python, GTK, MSYS2 or `%LOCALAPPDATA%` unpacking required, System32-only DLLs and static CRT on Windows, and standard glibc-only links on Linux.
+- Built-in pure-Rust file browser fallback (for SSH/X11 and `--file-dialog builtin`) with sortable Name, Modified and Size columns alongside native Win32 and `xdg-desktop-portal` dialogs.
+- Full byte-for-byte parity across Blackwell, Ada (including laptop `FWSEC_DBG` relocation), Ampere and Turing editing, verification, read-only memory inspection/comparison, ROM import, normalization and `vfe-layout`.
+
 ## 0.1.54
 
 - Ada laptops: experimental Notebook base TGP on reviewed 91-byte notebook power rows.

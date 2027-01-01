@@ -2,7 +2,8 @@
 
 English | [Español](gui_es.md)
 
-The GTK4 editor uses the public immutable `nvidia_vbios.editor` library. It reads
+The standalone native Rust editor (`nvbios-editor`, `nvbios-editor.exe` on Windows)
+is built on `vbios-core` and renders with `iced` and `tiny-skia` on the CPU. It reads
 local ROM files and saves new copies with JSON manifests. It does not flash,
 deploy, activate, reload a driver or change GPU settings. A GPU need not be present.
 An edited image says nothing about the settings currently applied to hardware.
@@ -14,46 +15,36 @@ evidence stays in English in the JSON manifest; `nvbios fields` lists it with th
 desktop/portal controls such as Cancel may follow the desktop language; dialog
 titles, filters and accept buttons use the selected application language.
 
-Launch from the repository with a Python interpreter that has PyGObject:
+Launch the standalone binary directly, or via `nvbios gui` (which forwards to the
+sibling `nvbios-editor` binary):
 
 ```sh
-./nvbios gui
-./nvbios gui /path/to/source.rom
+./nvbios-editor
+./nvbios-editor /path/to/source.rom
+./nvbios-editor --lang es /path/to/source.rom
 ./nvbios gui --lang es /path/to/source.rom
 ```
 
-After installation, both the CLI and separate GUI launcher accept the same
-language option and optional ROM path:
+Supported options: `--lang en|es`, `--file-dialog auto|builtin|system`,
+`--theme auto|light|dark`, `--version` and `--help`, plus one optional ROM path.
+From a source checkout:
 
 ```sh
-nvbios gui
-nvbios gui --lang es /path/to/source.rom
-nvbios-editor
-nvbios-editor --lang es /path/to/source.rom
+cargo run --release --locked --bin nvbios-editor -- --lang es /path/to/source.rom
 ```
 
-When the package is available to the interpreter, the module launcher also works:
-
-```sh
-python3 -m nvidia_vbios.gui --lang es /path/to/source.rom
-```
-
-Integration entry point: `nvidia_vbios.gui.main(argv=None)`, where `argv` is an
-optional list containing `--lang en|es` and/or one ROM path. It returns the GTK
-application exit code. It is wired to the separate installed `nvbios-editor`
-launcher and the CLI's `nvbios gui [--lang en|es] [ROM]` command. Each invocation
-opens its own application instance.
-
-Dependencies: Python compatible with this package, PyGObject (`gi`), GTK4
-introspection data and GTK **4.10 or newer** (`Gtk.FileDialog`). Tested with GTK
-4.20.4 and system Python 3.14. PySide6 is not used. If a virtual environment cannot
-see system `gi`, use a compatible system Python or an environment configured to
-include those system packages. GUI and controller imports do not import GTK;
-only invoking the GUI loads it, so the CLI/core remain usable without `gi`.
+Dependencies: none beyond the base operating system. Released binaries require no
+Python, GTK, MSYS2, OpenGL or Vulkan runtime: `nvbios-editor` uses the pure-Rust
+`iced` (`tiny-skia` + `softbuffer`) CPU software renderer. On Windows it statically
+links the C runtime and imports System32 DLLs only; on Linux it links standard glibc
+system libraries only (`libc`, `libm`, `libgcc_s`). Each invocation opens its own
+application instance.
 
 ## Editing flow
 
-1. **Open ROM…** opens a native GTK file dialog for a local file. Identity,
+1. **Open ROM…** opens a native system file dialog (Win32 on Windows,
+   `xdg-desktop-portal` on Linux, or the built-in pure-Rust file browser when
+   selected or when no portal is available) for a local file. Identity,
    product, architecture, BIOS version, format, source SHA256 and integrity are
    taken from the loaded immutable image. Unknown formats expose metadata and
    diagnostics without invented editable fields.
@@ -365,7 +356,7 @@ uses a layout the editor does not support yet (for example the fan tables of a f
 images), the matching card says that some of its fields are not shown; the
 heading appears even when no field is left. The change bar stays
 visible below the scrolling fields. Experimental fields carry a badge.
-Load/inspection, preview generation and save run outside the GTK main thread.
+Load/inspection, preview generation and save run on background threads outside the UI thread.
 Generation checks discard results from earlier opens/resets. Backend errors show
 stable error codes and messages in the status area.
 
@@ -467,62 +458,55 @@ another board may not be stable on this one. Check every imported value in the c
 
 ## Tests and headless render
 
-GTK-free controller tests use synthetic ROMs and temporary files:
+All GUI controller, file-browser, interaction and offscreen render tests run in
+pure Rust using synthetic ROMs and temporary files, with no VBIOS image, X11/Wayland
+display, Xvfb or GPU required:
 
 ```sh
-PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_gui*.py' -v
+cargo test --locked -p nvbios-gui
 ```
 
-The real GTK test is opt-in. Run on a dedicated test display, for example Xvfb
-when available, without disturbing an existing desktop:
+The suite exercises the transactional controller, local path normalization and
+built-in file browser sorting and filtering, headless `iced_test` UI interactions
+(English and Spanish, light and dark themes, live 350 ms debounce and `Ctrl+Enter`
+verification, stale-result rejection, reset, save/reload roundtrips, memory view,
+ROM import and modals), CLI flag handling (`--help`, `--version`), and deterministic
+760×920 offscreen PNG rendering via `tiny-skia`. To write the rendered synthetic
+light (English) and dark (Spanish) PNG snapshots to a directory for inspection:
 
 ```sh
-PYTHONPATH=src VBIOS_GUI_SMOKE=1 python3 -m unittest discover -s tests -p 'test_gui_gtk.py' -v
+VBIOS_GUI_SNAPSHOT_DIR=/path/to/out cargo test --locked -p nvbios-gui headless_iced_offscreen_tiny_skia_png_snapshot_760x920
 ```
 
-Without Xvfb, GTK's Broadway backend also works; bind it only to loopback. Start
-it in a separate test terminal, then stop it after testing:
-
-```sh
-gtk4-broadwayd --address=127.0.0.1 --port=18765 :55
-```
-
-```sh
-PYTHONPATH=src GDK_BACKEND=broadway BROADWAY_DISPLAY=:55 GSK_RENDERER=cairo VBIOS_GUI_SMOKE=1 VBIOS_GUI_SCREENSHOT="$PWD/screenshot.png" python3 -m unittest discover -s tests -p 'test_gui_gtk.py' -v
-```
-
-The smoke test instantiates a real GTK window and file dialog, asynchronously
-loads/stages/saves a synthetic Blackwell ROM, checks memory control selection,
-reset, stale-result handling, the absence of a technical-details section and original values,
-and optionally renders PNG through GTK/GSK. The initial render used Spanish
-labels; current language checks cover the English default and explicit Spanish
-selection.
-The Broadway content render explicitly allocates actual widgets at 760×920
-because a browserless Broadway display has no native frame allocation. The PNG
-includes the GTK header and content; it is not a screenshot of a desktop session.
-The tests use only synthetic ROMs. Native chooser selection, portal behavior and
-interactive assistive-technology navigation still require a desktop manual test.
+The tests use only synthetic ROMs. Native OS dialog selection, desktop portal
+behavior and interactive assistive-technology navigation still require a desktop
+manual test.
 
 ## SSH / X11 forwarding (including MobaXterm)
 
 If the desktop file dialog does not appear on your forwarded display, use the
-in-process picker:
+in-process file browser:
 
 ```sh
-nvbios gui --file-dialog builtin
-nvbios gui --lang es --file-dialog builtin /path/to/source.rom
+nvbios-editor --file-dialog builtin
+nvbios-editor --lang es --file-dialog builtin /path/to/source.rom
 ```
 
 The default `--file-dialog auto` selects this picker when SSH connection
-variables are present. Locally it keeps the system dialog. `--file-dialog system`
-explicitly selects the original desktop dialog. The built-in picker stays on the GUI's display and avoids asking the desktop
-portal to select files.
-Its GTK4 compatibility implementation uses Gtk.FileChooserDialog directly rather
-than Gtk.FileChooserNative/FileDialog. See the [GTK API](https://docs.gtk.org/gtk4/class.FileChooserDialog.html).
+variables (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`) are present. Locally it
+uses the native OS dialog (Win32 `IFileDialog` on Windows, `xdg-desktop-portal`
+with `zenity`/`kdialog` fallback on Linux) and automatically falls back to the
+built-in browser if no desktop portal is reachable. `--file-dialog system`
+explicitly selects the native desktop dialog. The built-in file browser is
+implemented in pure Rust inside the editor window, stays on the GUI's display
+and avoids asking the desktop portal to select files. It supports directory
+navigation, an editable path bar, ROM/BIN and hidden-file filters, and clickable
+sortable **Name**, **Modified** and **Size** columns (directories grouped above
+files).
 
 The header's **File options** menu also offers:
 
-- **Open/Save with built-in picker…** to choose files with an integrated browser.
+- **Open/Save with built-in picker…** to choose files with the integrated browser.
 - **Open by path…** (`Ctrl+Shift+O`) and **Save copy by path…** (`Ctrl+Shift+S`) to
   type or paste a local file path, independently of any file browser.
 
@@ -533,14 +517,11 @@ Saving still requires a verified current preview and a new destination, and
 creates the same ROM plus JSON manifest. Neither picker can overwrite the source
 or an existing output, save a stale preview, or modify GPU settings.
 
-MobaXterm must still provide a working forwarded display for GTK itself. If the
-window has rendering problems over X11, software rendering can be selected for
-that launch:
+MobaXterm must still provide a working forwarded X11 display for the window
+itself. Because `nvbios-editor` renders on the CPU with `tiny-skia`, no OpenGL,
+Vulkan or extra software-renderer environment variables are needed over X11.
 
-```sh
-GDK_BACKEND=x11 GSK_RENDERER=cairo nvbios gui --file-dialog builtin
-```
-
-The integrated picker and path-entry flows are covered by isolated Broadway GTK
-tests for opening, saving, cancellation, stale previews and no-overwrite behavior.
-This automated check does not exercise a particular Windows X server.
+The integrated file browser and path-entry flows are covered by headless
+`iced_test` tests for opening, saving, column sorting, cancellation, stale
+previews and no-overwrite behavior. This automated check does not exercise a
+particular Windows X server.

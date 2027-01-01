@@ -3,6 +3,49 @@
 What each change does, where it applies, what was tested and its risks. CHANGELOG.md lists the same
 changes, one line each, in the same order.
 
+## 0.2.0
+
+- **Native Rust rewrite: standalone `nvbios-editor` GUI and `nvbios` CLI.** The offline editor core
+  (`vbios-core`), JSON command line (`nvbios`), and graphical editor (`nvbios-editor`, replacing
+  `nvbios-gui`) are rewritten in pure Rust, replacing the Python, PyGObject, GTK 4 and Nuitka
+  runtime. `nvbios-editor` renders on the CPU with `iced` (`tiny-skia` + `softbuffer`), requiring
+  no Python, GTK, MSYS2, OpenGL or Vulkan libraries and no `%LOCALAPPDATA%` unpacking on Windows.
+  Windows x86_64 MSVC builds link the C runtime statically (`+crt-static`), enable Control Flow
+  Guard, ASLR, DEP, `/CETCOMPAT` and `/DEPENDENTLOADFLAG:0x800`, embed `asInvoker` and
+  `longPathAware` manifests (plus `PerMonitorV2` DPI awareness for `nvbios-editor.exe`) and
+  `VERSIONINFO` resources from `windows/`, import standard System32 DLLs only (zero CRT or
+  networking DLLs), and target baseline x86-64 without AVX-512 (`zmm`) instructions. Linux x86_64
+  release binaries link only standard system libraries (`libc.so.6`, `libm.so.6`, `libgcc_s.so.1`,
+  `ld-linux-x86-64.so.2`) and target baseline x86-64 without `zmm` instructions. `nvbios gui`
+  forwards directly to the sibling `nvbios-editor` binary. Release packages ship
+  `nvidia-vbios-vix-editor-<version>-linux-x86_64.tar.gz`, `nvbios-editor-<version>-linux-x86_64`,
+  `nvbios-<version>-linux-x86_64`, `nvidia-vbios-vix-editor-<version>-windows-x86_64.zip`,
+  `nvbios-editor.exe`, `nvbios.exe` and `SHA256SUMS.txt`, with component notices consolidated in
+  `NOTICE.md`.
+- **Built-in pure-Rust file browser fallback with sortable Name, Modified and Size columns.**
+  Alongside native OS dialogs via `rfd` (Win32 `IFileDialog` on Windows, `xdg-desktop-portal` with
+  `zenity`/`kdialog` fallback on Linux), `nvbios-editor` provides an in-process pure-Rust file
+  browser modal used for `--file-dialog builtin`, SSH/X11 sessions under `--file-dialog auto`, and
+  Linux environments where no desktop portal is reachable. It groups directories above files,
+  supports `*.rom`/`*.bin` and hidden-file filters, parent navigation, an editable path bar, and
+  clickable sortable **Name**, **Modified** (local time) and **Size** columns (**Nombre**,
+  **Modificado** and **Tamaño** in Spanish) while preserving selection across re-sorts, in addition
+  to the explicit local-path dialogs (`Ctrl+Shift+O` / `Ctrl+Shift+S`). Tested offline with
+  headless `iced_test` checks for sorting, filtering, path validation, cancellation, stale-preview
+  rejection and no-overwrite save guards.
+- **Full byte-for-byte parity across Blackwell, Ada, Ampere and Turing.** Preserves the existing
+  field registry, bounds, safety checks, JSON CLI contracts (`inspect`, `fields`, `verify`,
+  `memory`, `edit`, `import`, `normalize`, `vfe-layout`), exit codes, immutable copy-on-save
+  publication with JSON manifests, and byte-exact ROM and loader payload output across Blackwell
+  (GB20x), Ada (AD10x, including desktop `ada-relocated-v1`/`ada-relocated-v2` and laptop
+  `FWSEC_DBG` slot relocation), Ampere (GA10x, `ampere-relocated-v1`) and Turing (TU10x/TU11x,
+  `turing-e0-end-v1`). GUI workflows retain live verification (350 ms debounce and `Ctrl+Enter`),
+  English and Spanish localization, light and dark themes, shunt multiplier, advanced XOC-style
+  fields, performance controllers and idle power saving, read-only memory inspection and ROM
+  comparison, and donor ROM import. Tested offline across the locked Cargo workspace test suite
+  (`cargo test --locked`), including headless `iced_test` interaction and deterministic 760×920
+  `tiny-skia` PNG snapshot checks, and verified byte-for-byte against the prior implementation.
+
 ## 0.1.54
 
 - **Ada laptops: Notebook base TGP.** Eligible 91-byte power policy rows now expose a separate

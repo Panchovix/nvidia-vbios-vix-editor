@@ -1,0 +1,37 @@
+// Version information and application manifest for nvbios.exe.
+// build.rs substitutes the version fields from CARGO_PKG_VERSION and compiles a copy with rc.exe.
+// Numeric constants avoid Windows SDK header include paths:
+// 24 = RT_MANIFEST, 0x40004 = VOS_NT_WINDOWS32, 1 = VFT_APP.
+#pragma code_page(65001)
+
+1 24 "nvbios.manifest"
+
+1 VERSIONINFO
+FILEVERSION @VERSION_NUMBERS@
+PRODUCTVERSION @VERSION_NUMBERS@
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0x0
+FILEOS 0x40004
+FILETYPE 0x1
+FILESUBTYPE 0x0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        // U.S. English, Unicode
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "panchovix"
+            VALUE "FileDescription", "NVIDIA VBIOS Vix Editor (command line)"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "InternalName", "nvbios"
+            VALUE "LegalCopyright", "Copyright (C) 2026 panchovix"
+            VALUE "OriginalFilename", "nvbios.exe"
+            VALUE "ProductName", "NVIDIA VBIOS Vix Editor"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

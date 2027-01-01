@@ -1,0 +1,18 @@
+[package]
+name = "nvbios-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Versioned JSON command line for offline NVIDIA VBIOS inspection and editing"
+
+[[bin]]
+name = "nvbios"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+vbios-core.workspace = true

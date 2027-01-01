@@ -2,7 +2,8 @@
 
 [English](gui.md) | Español
 
-La GUI GTK4 utiliza la biblioteca pública `nvidia_vbios.editor`. Abre ROMs locales,
+La GUI nativa en Rust (`nvbios-editor`, `nvbios-editor.exe` en Windows) se apoya
+en `vbios-core` y renderiza en CPU con `iced` y `tiny-skia`. Abre ROMs locales,
 prepara los cambios en memoria y guarda una copia nueva junto con un manifiesto
 JSON. No flashea, despliega ni activa una ROM, no recarga el driver y no cambia la
 configuración de una GPU. No hace falta tener esa GPU instalada para inspeccionar
@@ -17,30 +18,27 @@ manifiesto JSON; `nvbios fields` la lista junto con los diagnósticos originales
 escritorio o portal, como Cancelar, pueden usar el idioma del escritorio; los
 títulos, filtros y botones de aceptación usan el idioma elegido para la aplicación.
 
-Desde el repositorio, con un Python que disponga de PyGObject:
+Ejecuta el binario independiente directamente, o mediante `nvbios gui` (que
+invoca al binario `nvbios-editor` junto a él):
 
 ```sh
-./nvbios gui --lang es
+./nvbios-editor --lang es
+./nvbios-editor --lang es /ruta/original.rom
 ./nvbios gui --lang es /ruta/original.rom
 ```
 
-Después de instalar el paquete, puedes utilizar cualquiera de los dos lanzadores:
+Opciones disponibles: `--lang en|es`, `--file-dialog auto|builtin|system`,
+`--theme auto|light|dark`, `--version` y `--help`, además de una ruta opcional a
+una ROM. Desde una copia del código fuente:
 
 ```sh
-nvbios gui --lang es /ruta/original.rom
-nvbios-editor --lang es /ruta/original.rom
+cargo run --release --locked --bin nvbios-editor -- --lang es /ruta/original.rom
 ```
 
-También puedes ejecutar el módulo si el paquete está disponible para ese Python:
-
-```sh
-python3 -m nvidia_vbios.gui --lang es /ruta/original.rom
-```
-
-La GUI necesita PyGObject (`gi`) y GTK 4.10 o posterior con sus datos de
-introspección. Si un entorno virtual no encuentra `gi`, utiliza un Python
-compatible que pueda acceder a esos paquetes. La biblioteca y la CLI siguen
-funcionando sin las dependencias gráficas.
+No necesita Python, GTK, MSYS2, OpenGL ni Vulkan: `nvbios-editor` utiliza el
+renderizador por software en CPU de `iced` (`tiny-skia` y `softbuffer`). En
+Windows enlaza el CRT de forma estática e importa únicamente DLL de System32; en
+Linux solo enlaza bibliotecas estándar de glibc (`libc`, `libm`, `libgcc_s`).
 
 ## Flujo de edición
 
@@ -476,23 +474,31 @@ en esta.
 Revisa cada valor importado en la lista de cambios antes de guardar.
 
 Consulta la [API del editor](editor-api.md) y los [campos ampliados](extended-fields.md)
-para los formatos admitidos y sus límites de evidencia. Las pruebas y la
-validación GTK sin escritorio se describen en la [guía técnica en inglés](gui.md).
+para los formatos admitidos y sus límites de evidencia. Las pruebas automáticas y
+el renderizado sin pantalla (`cargo test --locked -p nvbios-gui`) se describen en
+la [guía técnica en inglés](gui.md).
 
 ## SSH / X11 con MobaXterm
 
 Si el selector del escritorio no aparece en la pantalla reenviada, usa el
-selector integrado en la propia aplicación:
+explorador de archivos integrado en la propia aplicación:
 
 ```sh
-nvbios gui --lang es --file-dialog builtin
-nvbios gui --lang es --file-dialog builtin /ruta/original.rom
+nvbios-editor --lang es --file-dialog builtin
+nvbios-editor --lang es --file-dialog builtin /ruta/original.rom
 ```
 
-La opción predeterminada `--file-dialog auto` elige el integrado si detecta las
-variables de una conexión SSH. En una sesión local mantiene el selector del
-sistema. `--file-dialog system` permite elegir explícitamente este último.
-El integrado evita pedir al portal del escritorio que abra el selector.
+La opción predeterminada `--file-dialog auto` elige el explorador integrado si
+detecta las variables de una conexión SSH (`SSH_CONNECTION`, `SSH_CLIENT`,
+`SSH_TTY`). En una sesión local utiliza el selector nativo del sistema (Win32 en
+Windows, `xdg-desktop-portal` con respaldo de `zenity`/`kdialog` en Linux) y
+recurre automáticamente al explorador integrado si el portal no está disponible.
+`--file-dialog system` permite elegir explícitamente el selector del sistema. El
+explorador integrado está escrito íntegramente en Rust dentro de la ventana del
+editor, evita pedir al portal del escritorio que abra el selector y ofrece
+navegación por carpetas, barra de ruta editable, filtros de ROM/BIN y archivos
+ocultos, y columnas ordenables de **Nombre**, **Modificado** y **Tamaño**
+(carpetas agrupadas antes que archivos).
 
 El menú **Opciones de archivo** ofrece también:
 
@@ -508,13 +514,11 @@ Guardar sigue exigiendo una vista previa verificada y un destino nuevo. Se crea
 la ROM junto con su manifiesto JSON, se rechaza sobrescribir el original o un
 archivo existente y no se aplican ajustes a las GPU.
 
-Si hay problemas de renderizado en la ventana X11, puedes usar renderizado por
-software para esa ejecución:
+MobaXterm sigue necesitando una pantalla X11 reenviada para mostrar la ventana.
+Como `nvbios-editor` renderiza en CPU con `tiny-skia`, no hace falta OpenGL,
+Vulkan ni variables de entorno adicionales sobre X11.
 
-```sh
-GDK_BACKEND=x11 GSK_RENDERER=cairo nvbios gui --lang es --file-dialog builtin
-```
-
-Se prueban ambos selectores en un display GTK Broadway aislado, incluidas la
-cancelación y las protecciones al guardar. Esa prueba automática no equivale a
+El explorador integrado y los diálogos por ruta están cubiertos por pruebas
+automáticas sin pantalla con `iced_test`, incluidas la ordenación por columnas,
+la cancelación y las protecciones al guardar. Esa prueba automática no equivale a
 probar un servidor X concreto de Windows.

@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vbios-core",
+    "crates/nvbios-cli",
+    "crates/nvbios-gui",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.88"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Panchovix/nvidia-vbios-vix-editor"
+publish = false
+
+[workspace.dependencies]
+vbios-core = { path = "crates/vbios-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rust_decimal = "1"
+sha2 = "0.11"
+
+[profile.release]
+# `tiny-skia`'s `lowp` software pixel pipeline depends on LLVM auto-vectorization
+# (`opt-level = 3` is 3.6x-6.2x faster than `"s"` while staying baseline x86-64 SSE2).
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false
+strip = true
+panic = "unwind"

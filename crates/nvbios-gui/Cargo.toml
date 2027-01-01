@@ -1,0 +1,26 @@
+[package]
+name = "nvbios-gui"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.92"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Standalone graphical offline NVIDIA VBIOS editor"
+
+[[bin]]
+name = "nvbios-editor"
+path = "src/main.rs"
+
+[dependencies]
+iced = { version = "0.14.0", default-features = false, features = ["tiny-skia", "thread-pool", "x11", "wayland", "crisp", "advanced"] }
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal", "wayland"] }
+rust_decimal.workspace = true
+serde_json.workspace = true
+vbios-core.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Registry"] }
+
+[dev-dependencies]
+iced_test = "0.14.0"

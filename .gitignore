@@ -1,10 +1,9 @@
-__pycache__/
-*.py[cod]
-.venv/
-*.egg-info/
-build/
+/target/
+Cargo.lock.bak
 dist/
-build-windows/
+dist-linux/
 dist-windows/
 *.rom
 *.bin
+*.png
+!docs/screenshots/*.png

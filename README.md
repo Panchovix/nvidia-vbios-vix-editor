@@ -20,25 +20,22 @@ From the Releases page:
 
 | File | Contents |
 |---|---|
-| `nvidia-vbios-vix-editor-<version>-linux-x86_64.tar.gz` | Linux: editor window (`nvbios-gui`) and command line (`nvbios`) |
-| `nvbios-<version>-linux-x86_64` | Linux: command line only, one file |
-| `nvbios-gui.exe` | Windows: editor window, one file with its own GTK 4 |
-| `nvbios.exe` | Windows: command line, one file |
-| `SHA256SUMS` | checksums: `sha256sum -c SHA256SUMS`, or `Get-FileHash FILE` in PowerShell |
+| `nvidia-vbios-vix-editor-<version>-linux-x86_64.tar.gz` | Linux: editor window (`nvbios-editor`), command line (`nvbios`) and docs |
+| `nvbios-editor-<version>-linux-x86_64` | Linux: editor window only, one standalone binary |
+| `nvbios-<version>-linux-x86_64` | Linux: command line only, one standalone binary |
+| `nvidia-vbios-vix-editor-<version>-windows-x86_64.zip` | Windows: editor window (`nvbios-editor.exe`), command line (`nvbios.exe`) and docs |
+| `nvbios-editor.exe` | Windows: editor window, one standalone binary |
+| `nvbios.exe` | Windows: command line, one standalone binary |
+| `SHA256SUMS.txt` | checksums: `sha256sum -c SHA256SUMS.txt`, or `Get-FileHash FILE` in PowerShell |
 
 ## Requirements
 
-Windows: Windows 10 or 11, x86_64. Nothing else; `nvbios-gui.exe` carries its own GTK 4.
+Windows: Windows 10 or 11, x86_64. Nothing else: both binaries statically link the C runtime,
+import standard System32 DLLs only and run directly with zero unpacking.
 
-Linux:
-
-- x86_64 with glibc 2.39 or newer: Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch and
-  derivatives.
-- Editor window: GTK 4.14+ and the GObject Introspection runtime.
-  - Ubuntu / Debian: `sudo apt install libgtk-4-1 libgirepository-1.0-1`
-  - Fedora: `sudo dnf install gtk4 gobject-introspection`
-  - Arch: `sudo pacman -S gtk4 gobject-introspection-runtime`
-- Command line: nothing else.
+Linux: x86_64 with glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch and
+derivatives). Nothing else is required for the command line or the editor window: no GTK 4
+or Python is needed.
 
 ## Your VBIOS image
 
@@ -58,20 +55,18 @@ Linux:
 ```sh
 tar xf nvidia-vbios-vix-editor-<version>-linux-x86_64.tar.gz
 cd nvidia-vbios-vix-editor-<version>
-./nvbios-gui                     # editor window (English)
-./nvbios-gui --lang es card.rom  # Spanish, with a ROM
-./nvbios fields card.rom         # JSON list of the fields
-./nvbios memory card.rom         # read-only memory tables (JSON)
+./nvbios-editor                     # editor window (English)
+./nvbios-editor --lang es card.rom  # Spanish, with a ROM
+./nvbios fields card.rom            # JSON list of the fields
+./nvbios memory card.rom            # read-only memory tables (JSON)
 ./nvbios edit card.rom out.rom --set power_max_w=700
 ./nvbios import card.rom other.rom out.rom --sections fans
 ```
 
-Windows: double-click `nvbios-gui.exe`. The first start unpacks its GTK runtime to
-`%LOCALAPPDATA%\NVIDIA VBIOS Vix Editor` (a few seconds); later starts reuse it. From a
-terminal:
+Windows: double-click `nvbios-editor.exe`. From a terminal:
 
 ```powershell
-.\nvbios-gui.exe --lang es card.rom
+.\nvbios-editor.exe --lang es card.rom
 .\nvbios.exe fields card.rom
 .\nvbios.exe edit card.rom out.rom --set power_max_w=700
 ```
@@ -98,18 +93,6 @@ the board power, PCIe slot and 12 V input current rows also show about the real 
 value times the factor. It is display only: the saved ROM keeps the values in the fields. It
 assumes the same factor on every 12 V input shunt; NVVDD/MSVDD output current limits are
 measured by the VRM and are not scaled.
-
-### Startup environment
-
-The compiled application isolates import search paths and disables site imports.
-CPython still reads some startup variables before the application's recovery code
-runs. Invalid `PYTHONMALLOC` or `PYTHONHASHSEED` values can therefore stop startup.
-If those variables are set by another Python environment, launch with:
-
-```sh
-env -u PYTHONMALLOC -u PYTHONDEVMODE -u PYTHONHASHSEED ./nvbios --version
-env -u PYTHONMALLOC -u PYTHONDEVMODE -u PYTHONHASHSEED ./nvbios-gui
-```
 
 ## Detailed Description
 
@@ -202,72 +185,66 @@ they are copied as stored numbers, so check that this board's hardware can take 
 
 ## Run from source
 
-Python 3.11 or newer. The command line uses only the standard library; the editor window also
-needs PyGObject with GTK 4.10 or newer:
-
-- Ubuntu / Debian: `sudo apt install python3-gi gir1.2-gtk-4.0`
-- Fedora: `sudo dnf install python3-gobject gtk4`
-- Arch: `sudo pacman -S python-gobject gtk4`
-- Windows: in an [MSYS2](https://www.msys2.org) UCRT64 shell,
-  `pacman -S mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-gtk4`
+Rust 1.92 or newer (Cargo and `rustc`, with Visual Studio MSVC build tools on Windows). No
+Python, GTK or MSYS2 runtime is needed:
 
 ```sh
 git clone https://github.com/Panchovix/nvidia-vbios-vix-editor
 cd nvidia-vbios-vix-editor
-./nvbios fields card.rom                 # Windows (MSYS2): python nvbios fields card.rom
-./nvbios edit card.rom out.rom --set power_max_w=700 --dry-run
-./nvbios gui --lang es card.rom
+cargo build --release --locked
+./target/release/nvbios fields card.rom
+./target/release/nvbios edit card.rom out.rom --set power_max_w=700 --dry-run
+./target/release/nvbios-editor --lang es card.rom
 ```
 
-`inspect`, `fields`, `verify`, `edit` and `normalize` print one JSON document,
-`{"ok": true, "result": ...}`, or `{"ok": false, "error": {...}}` with exit status 2. On Windows,
-start the window with `GSK_RENDERER=cairo python nvbios gui`: GTK's OpenGL renderer aborts on some
-NVIDIA desktops, and the release programs choose cairo for the same reason. Over SSH the window
-uses its built-in file picker; see `docs/gui.md`.
+On Windows, run `.\target\release\nvbios.exe` and `.\target\release\nvbios-editor.exe`.
+`nvbios gui` also launches the sibling `nvbios-editor` binary with the same options.
 
-To install it, give it a virtual environment of its own. The Linux loader installs the same
-`nvidia_vbios` package and `nvbios` command, so the two cannot share one:
+`inspect`, `fields`, `verify`, `memory`, `edit`, `import` and `normalize` print one JSON
+document, `{"ok": true, "result": ...}`, or `{"ok": false, "error": {...}}` with exit status 2
+(`vfe-layout` prints the raw layout JSON document). The editor window renders on the CPU
+(`iced` + `tiny-skia`) with no OpenGL or Vulkan dependency. Over SSH or without a desktop
+portal, it uses its built-in file browser; see `docs/gui.md`.
+
+The test suite builds small synthetic ROM structures and runs headless GUI tests with no VBIOS
+image or display server needed:
 
 ```sh
-python3 -m venv --system-site-packages .venv   # the system site-packages provide PyGObject
-.venv/bin/pip install .
-.venv/bin/nvbios --version
-.venv/bin/nvbios-editor --lang es
+cargo test --locked
 ```
 
-The tests build small synthetic ROM structures; no VBIOS image is needed:
-
-```sh
-PYTHONPATH=src python3 -m unittest discover -s tests
-```
-
-The GTK window test is opt-in; see `docs/gui.md`. More documentation: `docs/editor-api.md`
-(formats, editor API and limitations), `docs/extended-fields.md` (voltage, OCP, memory and fan
-fields) and `docs/gui.md` (the window; in Spanish, `docs/gui_es.md`).
+More documentation: `docs/editor-api.md` (formats, editor API and limitations),
+`docs/extended-fields.md` (voltage, OCP, memory and fan fields) and `docs/gui.md` (the window;
+in Spanish, `docs/gui_es.md`).
 
 ## Build
 
-The release programs are compiled with Nuitka from this tree by the scripts in `tools/release/`.
-Their version is `__version__` in `src/nvidia_vbios/__init__.py`.
+The release binaries are compiled directly from the Cargo workspace in this repository. Their
+version is `workspace.package.version` in `Cargo.toml`, and the Windows manifests and
+`VERSIONINFO` resource templates are in `windows/`.
 
-- Linux: in a clean checkout with podman, `tools/release/build.sh X.Y.Z`. It builds in an
-  Ubuntu 24.04 container (the oldest supported glibc and GTK), runs the tests first, and writes
-  the archive, the one-file `nvbios` and `SHA256SUMS` to `dist/release-X.Y.Z/`.
-- Windows: the *windows-release* GitHub Actions workflow (`.github/workflows/windows.yml`) builds
-  `nvbios-gui.exe`, `nvbios.exe` and their third-party notices as a workflow artifact. Only the
-  repository owner starts it, with *Run workflow* or by pushing a `vX.Y.Z` tag that matches the
-  version. To build locally: an MSYS2 UCRT64 shell with the packages that workflow installs,
-  Nuitka 4.2.2 and Zig 0.16.0 on `PATH`, then `VERSION=X.Y.Z tools/release/build-windows.sh`
-  (output in `dist-windows/`).
+- Local release build: `cargo build --release --locked` produces `target/release/nvbios` and
+  `target/release/nvbios-editor` (`.exe` on Windows; `.cargo/config.toml` applies `+crt-static`,
+  Control Flow Guard, `/DEPENDENTLOADFLAG:0x800` and `/CETCOMPAT` on `x86_64-pc-windows-msvc`,
+  and setting `NVBIOS_REQUIRE_RESOURCES=1` requires `rc.exe` to embed the manifests and version
+  info from `windows/`).
+- GitHub Actions: `.github/workflows/ci.yml` runs formatting, clippy, locked workspace tests,
+  headless GUI tests and dependency checks on Linux (`ubuntu-24.04`) and Windows
+  (`windows-latest`). `.github/workflows/release.yml` builds Linux and Windows release binaries,
+  checks shared-library / System32 DLL allowlists, PE hardening flags, embedded manifests,
+  `VERSIONINFO` and baseline x86-64 ISA (zero AVX-512 `zmm` instructions), and publishes a
+  GitHub Release with `SHA256SUMS.txt` when the repository owner runs the workflow or pushes a
+  `vX.Y.Z` tag matching `Cargo.toml`.
 
 ## Contributing
 
-Issues and pull requests are welcome. Run the tests before you open a pull request.
+Issues and pull requests are welcome. Run `cargo test --locked` before you open a pull request.
 The maintainers port accepted changes into the project themselves, so a merged change
 can land as a different commit from your branch. Contributions are licensed under
 GPL-3.0-or-later, like the rest of the project.
 
-Pull requests, forks included, run the unit tests on Linux (`.github/workflows/tests.yml`).
+Pull requests, forks included, run formatting, clippy, unit tests and headless GUI tests on
+Linux and Windows (`.github/workflows/ci.yml`).
 
 ## Acknowledgements
 
@@ -282,5 +259,5 @@ under the same license. There is no warranty, to the extent permitted by law.
 
 The source code is at <https://github.com/Panchovix/nvidia-vbios-vix-editor>; the tag `v<version>` matches
 each release. The binaries also contain third-party components under their own licenses: see
-THIRD_PARTY_NOTICES.md, which also says where to get their source code. Binary releases up to 0.1.13 were
-distributed under a freeware license agreement.
+[NOTICE.md](NOTICE.md). Binary releases up to 0.1.13 were distributed under a freeware license
+agreement.

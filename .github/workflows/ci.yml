@@ -1,0 +1,95 @@
+# Continuous integration: formatting, clippy, unit tests, and headless iced_test + PNG snapshot checks
+# on Linux (ubuntu-24.04) and Windows (windows-latest). The token is read-only and safe for fork PRs.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: '1.100.1'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
+            --component rustfmt,clippy \
+            --target x86_64-pc-windows-msvc \
+            --no-self-update
+          rustc --version --verbose
+          cargo --version
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (Linux)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Clippy (Windows target check)
+        run: cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Workspace tests (locked)
+        run: cargo test --locked
+      - name: Headless iced_test and PNG snapshot verification
+        # nvbios-gui tests use iced_test + tiny-skia software rendering, requiring no X11/Wayland display.
+        run: cargo test --locked -p nvbios-gui -- --nocapture
+      - name: Dependency hygiene check
+        run: |
+          win_tree=$(cargo tree --locked -e normal -f "{p} [{f}]" --target x86_64-pc-windows-msvc)
+          linux_tree=$(cargo tree --locked -e normal -f "{p} [{f}]" --target x86_64-unknown-linux-gnu)
+          for crate in wgpu tokio smol async-io reqwest hyper openssl gtk4 zbus mundy socket2 mio; do
+            if grep -Eq "\b${crate} v" <<<"$win_tree"; then
+              echo "forbidden crate matched in Windows dependency tree: $crate" >&2
+              exit 1
+            fi
+            if grep -Eq "\b${crate} v" <<<"$linux_tree"; then
+              echo "forbidden crate matched in Linux dependency tree: $crate" >&2
+              exit 1
+            fi
+          done
+          for forbidden_win in 'ws2_32' 'Win32_Networking' 'polling v'; do
+            if grep -Eqi "\b${forbidden_win}" <<<"$win_tree"; then
+              echo "forbidden Windows dependency or feature matched: $forbidden_win" >&2
+              exit 1
+            fi
+          done
+          echo "Dependency tree hygiene check passed (Linux + Windows targets)."
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal `
+            --component clippy `
+            --target x86_64-pc-windows-msvc `
+            --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw "rustup exited with code $LASTEXITCODE" }
+          rustc --version --verbose
+          cargo --version
+      - name: Clippy (Windows MSVC)
+        # Do not override RUSTFLAGS here so .cargo/config.toml MSVC hardening flags stay active.
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Workspace tests (locked)
+        run: cargo test --locked
+      - name: Headless iced_test and PNG snapshot verification
+        run: cargo test --locked -p nvbios-gui -- --nocapture

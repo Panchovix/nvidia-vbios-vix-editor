@@ -1,0 +1,14 @@
+# Release hardening for x86_64 Windows MSVC builds. Non-Windows targets and local tests are unaffected.
+# The linker already enables ASLR (/DYNAMICBASE, /HIGHENTROPYVA) and DEP (/NXCOMPAT) for 64-bit PE binaries.
+# No AVX or AVX-512 target-feature is enabled so binaries run on baseline x86-64 CPUs.
+[target.x86_64-pc-windows-msvc]
+rustflags = [
+    # Link the Microsoft C runtime statically (libcmt, libvcruntime, libucrt): no VCRUNTIME140.dll needed.
+    "-C", "target-feature=+crt-static",
+    # Control Flow Guard: indirect call targets are checked against the valid target bitmap (/guard:cf).
+    "-C", "control-flow-guard=checks",
+    # Resolve imported DLLs from System32 only (LOAD_LIBRARY_SEARCH_SYSTEM32), never from the executable folder.
+    "-C", "link-arg=/DEPENDENTLOADFLAG:0x800",
+    # Compatible with hardware-enforced stack protection (CET shadow stacks).
+    "-C", "link-arg=/CETCOMPAT",
+]

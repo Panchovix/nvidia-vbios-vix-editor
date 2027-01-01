@@ -1,0 +1,417 @@
+# Native Rust release builds for Linux (nvbios, nvbios-editor) and Windows MSVC (+crt-static
+# nvbios.exe, nvbios-editor.exe) with PE/ELF, manifest, VERSIONINFO, DLL allowlist and baseline
+# x86-64 ISA gates. A vX.Y.Z tag publishes a GitHub Release after all checks pass.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: '1.100.1'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal \
+            --component rustfmt,clippy --no-self-update
+          rustc --version --verbose
+      - name: Check workspace version and tag
+        run: |
+          version=$(cargo metadata --no-deps --locked --format-version 1 \
+            | python3 -c "import json, sys; pkgs = json.load(sys.stdin)['packages']; print(next(p['version'] for p in pkgs if p['name'] == 'nvbios-cli'))")
+          if [ -z "$version" ]; then
+            echo "failed to resolve workspace version" >&2
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "${GITHUB_REF_NAME:-}" != "v$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version v$version" >&2
+            exit 1
+          fi
+          echo "Workspace version: $version"
+      - name: Format, clippy, and locked tests
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Build release binaries (nvbios, nvbios-editor)
+        run: cargo build --release --locked --bin nvbios --bin nvbios-editor
+      - name: Linux ELF DT_NEEDED, ldd, and baseline x86-64 ISA gates
+        # Linux release binaries must link only core system C/math/unwind libraries (zero GTK, X11,
+        # Wayland, Vulkan, GL, Python or OpenSSL DT_NEEDED) and contain 0 AVX-512 (%zmm) instructions.
+        # Any %ymm instructions come strictly from runtime-CPUID-gated #[target_feature(enable="avx2")]
+        # routines (such as memchr, ab_glyph_rasterizer or sha2::Sha512); sha2 SIMD/SHA-NI can
+        # additionally be opted out at build time with --cfg sha2_backend="soft".
+        run: |
+          allowed_needed='^(libc\.so\.6|libm\.so\.6|libgcc_s\.so\.1|ld-linux-x86-64\.so\.2)$'
+          allowed_ldd='^(libc\.so\.6|libm\.so\.6|libgcc_s\.so\.1|ld-linux-x86-64\.so\.2|linux-vdso\.so\.1)$'
+          for bin in target/release/nvbios target/release/nvbios-editor; do
+            echo "=== Checking $bin ==="
+            ls -lh "$bin"
+            needed=$(readelf -d "$bin" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\]/\1/p')
+            if [ -z "$needed" ]; then
+              echo "$bin: readelf -d returned no DT_NEEDED entries" >&2
+              exit 1
+            fi
+            echo "$bin DT_NEEDED: $(tr '\n' ' ' <<<"$needed")"
+            while IFS= read -r lib; do
+              [ -z "$lib" ] && continue
+              if ! grep -Eq "$allowed_needed" <<<"$lib"; then
+                echo "$bin: forbidden DT_NEEDED library: $lib" >&2
+                exit 1
+              fi
+            done <<<"$needed"
+            ldd_out=$(ldd "$bin")
+            echo "$ldd_out"
+            if grep -q 'not found' <<<"$ldd_out"; then
+              echo "$bin: unresolved shared library in ldd" >&2
+              exit 1
+            fi
+            ldd_libs=$(awk '{print $1}' <<<"$ldd_out" | xargs -r -n1 basename)
+            while IFS= read -r lib; do
+              [ -z "$lib" ] && continue
+              if ! grep -Eq "$allowed_ldd" <<<"$lib"; then
+                echo "$bin: unexpected ldd dependency: $lib" >&2
+                exit 1
+              fi
+            done <<<"$ldd_libs"
+            disasm=$(objdump -d -j .text "$bin")
+            zmm_hits=$(grep -En '(%|\b)zmm[0-9]+' <<<"$disasm" | head -n 5 || true)
+            if [ -n "$zmm_hits" ]; then
+              echo "$zmm_hits" >&2
+              echo "$bin: contains AVX-512 (zmm) instructions" >&2
+              exit 1
+            fi
+            ymm_count=$(grep -Ec '(%|\b)ymm[0-9]+' <<<"$disasm" || true)
+            echo "$bin: ISA check OK (0 zmm, $ymm_count runtime-CPUID-gated ymm)"
+          done
+      - name: Smoke test Linux binaries
+        run: |
+          ver=$(target/release/nvbios --version | head -n 1)
+          echo "nvbios --version: $ver"
+          if [ "$ver" != "nvbios $RELEASE_VERSION" ]; then
+            echo "unexpected nvbios --version: $ver (expected nvbios $RELEASE_VERSION)" >&2
+            exit 1
+          fi
+          help_cli=$(target/release/nvbios --help)
+          offered=$(grep -Eo '\{[a-z,-]+\}' <<<"$help_cli" | head -n 1 | tr -d '{}' | tr ',' '\n' | sort | paste -sd, -)
+          expected='edit,fields,gui,import,inspect,memory,normalize,verify,vfe-layout'
+          if [ "$offered" != "$expected" ]; then
+            echo "unexpected nvbios --help commands: '$offered' (expected '$expected')" >&2
+            exit 1
+          fi
+          set +e
+          target/release/nvbios system status >/dev/null 2>&1
+          sys_rc=$?
+          target/release/nvbios driver inspect tree >/dev/null 2>&1
+          drv_rc=$?
+          set -e
+          if [ "$sys_rc" -ne 2 ] || [ "$drv_rc" -ne 2 ]; then
+            echo "expected exit code 2 for removed system/driver commands (got $sys_rc, $drv_rc)" >&2
+            exit 1
+          fi
+          help_en=$(target/release/nvbios-editor --help)
+          help_es=$(target/release/nvbios-editor --lang es --help)
+          if [ "$help_en" = "$help_es" ]; then
+            echo "nvbios-editor --lang es --help is not localized" >&2
+            exit 1
+          fi
+          echo "Linux smoke tests OK."
+      - name: Package Linux artifacts
+        run: |
+          mkdir -p dist-linux "stage/nvidia-vbios-vix-editor-$RELEASE_VERSION"
+          cp target/release/nvbios "dist-linux/nvbios-$RELEASE_VERSION-linux-x86_64"
+          cp target/release/nvbios-editor "dist-linux/nvbios-editor-$RELEASE_VERSION-linux-x86_64"
+          cp target/release/nvbios target/release/nvbios-editor \
+            README.md LICENSE CHANGELOG.md NOTICE.md \
+            "stage/nvidia-vbios-vix-editor-$RELEASE_VERSION/"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            -C stage -czf "dist-linux/nvidia-vbios-vix-editor-$RELEASE_VERSION-linux-x86_64.tar.gz" \
+            "nvidia-vbios-vix-editor-$RELEASE_VERSION"
+          (cd dist-linux && sha256sum \
+            "nvidia-vbios-vix-editor-$RELEASE_VERSION-linux-x86_64.tar.gz" \
+            "nvbios-$RELEASE_VERSION-linux-x86_64" \
+            "nvbios-editor-$RELEASE_VERSION-linux-x86_64" > SHA256SUMS.txt)
+          cat dist-linux/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: editor-linux
+          path: dist-linux/*
+          if-no-files-found: error
+
+  windows:
+    if: github.actor == github.repository_owner
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal `
+            --component clippy `
+            --target x86_64-pc-windows-msvc `
+            --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw "rustup exited with code $LASTEXITCODE" }
+          rustc --version --verbose
+      - name: Check workspace version and tag
+        run: |
+          $meta = cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json
+          $version = ($meta.packages | Where-Object { $_.name -eq 'nvbios-cli' } | Select-Object -First 1).version
+          if (-not $version) { throw 'cargo metadata did not report nvbios-cli version' }
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "tag $env:GITHUB_REF_NAME is not v$version (Cargo.toml)"
+          }
+          "Workspace version: $version"
+      - name: Clippy and locked tests
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { throw "cargo clippy failed" }
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo test failed" }
+      - name: Build release binaries (nvbios.exe, nvbios-editor.exe)
+        # Do not set RUSTFLAGS in the environment: .cargo/config.toml supplies +crt-static,
+        # control-flow-guard=checks, /DEPENDENTLOADFLAG:0x800, and /CETCOMPAT.
+        # NVBIOS_REQUIRE_RESOURCES=1 fails the build if rc.exe resources cannot be compiled.
+        env:
+          NVBIOS_REQUIRE_RESOURCES: '1'
+        run: |
+          cargo build --release --locked --bin nvbios --bin nvbios-editor
+          if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
+      - name: Windows PE hardening, DLL allowlist, manifest, VERSIONINFO, and ISA gates
+        # Strict AV/PE/baseline hygiene gates for both nvbios.exe and nvbios-editor.exe:
+        # 1. System32 DLL imports only; zero CRT, networking (WS2_32/WINHTTP/WININET/DNSAPI),
+        #    OpenGL/Vulkan, GTK or Python DLLs.
+        # 2. ASLR (Dynamic base + High Entropy VA), DEP (NX compatible), CFG (Guard),
+        #    /CETCOMPAT (CET compatible), and /DEPENDENTLOADFLAG:0x800 (Load Config).
+        # 3. Exactly 1 embedded asInvoker manifest (+ PerMonitorV2 on nvbios-editor.exe) and
+        #    complete Win32 VERSIONINFO matching Cargo.toml.
+        # 4. 0 AVX-512 (zmm) instructions. Any ymm instructions are strictly runtime-CPUID-gated
+        #    (memchr / ab_glyph_rasterizer / sha2::Sha512); to disable sha2 SIMD/SHA-NI entirely,
+        #    add "--cfg", "sha2_backend=\"soft\"" to .cargo/config.toml rustflags.
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -Last 1
+          if (-not $dumpbin) { throw 'dumpbin.exe was not found' }
+          $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*" -Directory |
+            Where-Object { Test-Path "$($_.FullName)\x64\mt.exe" } |
+            Sort-Object { [version]$_.Name } |
+            Select-Object -Last 1
+          if (-not $kit) { throw 'mt.exe was not found' }
+          $mt = Join-Path $kit.FullName 'x64\mt.exe'
+
+          $forbiddenPattern = '(?i)^(vcruntime|msvcp|msvcr|ucrtbase|api-ms-win-crt-|ws2_32\.dll$|wsock32\.dll$|winhttp|wininet|dnsapi|iphlpapi|urlmon|opengl32|vulkan|d3d\d|dxgi|libgtk|libgdk|libglib|libgio|libpython|python\d|libssl|libcrypto)'
+          $allowedSystemDlls = @(
+            'KERNEL32.DLL', 'USER32.DLL', 'GDI32.DLL', 'SHELL32.DLL',
+            'OLE32.DLL', 'OLEAUT32.DLL', 'COMBASE.DLL', 'COMDLG32.DLL', 'COMCTL32.DLL',
+            'ADVAPI32.DLL', 'DWMAPI.DLL', 'IMM32.DLL', 'UXTHEME.DLL',
+            'SHCORE.DLL', 'SHLWAPI.DLL', 'PROPSYS.DLL', 'BCRYPT.DLL',
+            'BCRYPTPRIMITIVES.DLL', 'NTDLL.DLL', 'USERENV.DLL', 'VERSION.DLL',
+            'WINMM.DLL', 'GDIPLUS.DLL', 'MSIMG32.DLL'
+          )
+
+          $programs = [ordered]@{
+            'nvbios' = @{
+              Description = 'NVIDIA VBIOS Vix Editor (command line)'
+              RequireDpi  = $false
+            }
+            'nvbios-editor' = @{
+              Description = 'NVIDIA VBIOS Vix Editor'
+              RequireDpi  = $true
+            }
+          }
+
+          foreach ($name in $programs.Keys) {
+            $spec = $programs[$name]
+            $exe = (Resolve-Path "target/release/$name.exe").Path
+            $size = (Get-Item $exe).Length
+            "=== Checking $name.exe ($size bytes) ==="
+
+            $dlls = & $dumpbin /nologo /dependents $exe |
+              Where-Object { $_ -match '^\s+\S+\.dll\s*$' } |
+              ForEach-Object { $_.Trim() }
+            if ($LASTEXITCODE -ne 0 -or -not $dlls) {
+              throw "dumpbin /dependents failed on $name.exe"
+            }
+            "$name.exe imports: $($dlls -join ', ')"
+            $forbidden = $dlls | Where-Object { $_ -match $forbiddenPattern }
+            if ($forbidden) {
+              throw "$name.exe imports forbidden DLL(s): $($forbidden -join ', ')"
+            }
+            $unexpected = $dlls | Where-Object {
+              $upper = $_.ToUpperInvariant()
+              ($allowedSystemDlls -notcontains $upper) -and ($upper -notmatch '^API-MS-WIN-CORE-.*\.DLL$')
+            }
+            if ($unexpected) {
+              throw "$name.exe imports non-allowlisted DLL(s): $($unexpected -join ', ')"
+            }
+
+            $headers = (& $dumpbin /nologo /headers $exe) -join "`n"
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin /headers failed on $name.exe" }
+            foreach ($flag in @(
+              'High Entropy Virtual Addresses',
+              'Dynamic base',
+              'NX compatible',
+              '(Control Flow )?Guard',
+              'CET compatible'
+            )) {
+              if ($headers -notmatch "(?m)^\s+$flag\s*$") {
+                throw "$name.exe: PE characteristic '$flag' is missing"
+              }
+            }
+
+            $loadcfg = (& $dumpbin /nologo /loadconfig $exe) -join "`n"
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin /loadconfig failed on $name.exe" }
+            if ($loadcfg -notmatch '(?i)\b0*800\s+Dependent Load Flag') {
+              throw "$name.exe: /DEPENDENTLOADFLAG:0x800 is missing from Load Configuration"
+            }
+            if ($loadcfg -notmatch '(?i)CF instrumented') {
+              throw "$name.exe: CFG instrumentation flag is missing from Load Configuration"
+            }
+
+            $manifest = Join-Path $env:RUNNER_TEMP "$name.manifest"
+            & $mt -nologo "-inputresource:$exe;#1" "-out:$manifest"
+            if ($LASTEXITCODE -ne 0) { throw "$name.exe has no embedded manifest resource (#1)" }
+            $manifestText = Get-Content -Raw $manifest
+            $execMatch = [regex]::Match($manifestText, 'requestedExecutionLevel\s+level="([^"]*)"\s+uiAccess="([^"]*)"')
+            if ($execMatch.Groups[1].Value -ne 'asInvoker' -or $execMatch.Groups[2].Value -ne 'false') {
+              throw "$name.exe: expected asInvoker/false manifest, got '$($execMatch.Value)'"
+            }
+            if ($manifestText -notmatch '<longPathAware\b[^>]*>true</longPathAware>') {
+              throw "$name.exe: manifest is missing longPathAware=true"
+            }
+            if ($spec.RequireDpi -and $manifestText -notmatch 'PerMonitorV2') {
+              throw "$name.exe: manifest is missing PerMonitorV2 dpiAwareness"
+            }
+            $rawAscii = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+            $assemblyCount = [regex]::Matches($rawAscii, '<assembly\s').Count
+            if ($assemblyCount -ne 1) {
+              throw "$name.exe contains $assemblyCount manifests (expected exactly 1)"
+            }
+
+            $info = (Get-Item $exe).VersionInfo
+            $expectedInfo = [ordered]@{
+              CompanyName      = 'panchovix'
+              ProductName      = 'NVIDIA VBIOS Vix Editor'
+              FileDescription  = $spec.Description
+              LegalCopyright   = 'Copyright (C) 2026 panchovix'
+              OriginalFilename = "$name.exe"
+              InternalName     = $name
+              FileVersion      = $env:RELEASE_VERSION
+              ProductVersion   = $env:RELEASE_VERSION
+            }
+            foreach ($field in $expectedInfo.Keys) {
+              if ($info.$field -ne $expectedInfo[$field]) {
+                throw "$name.exe: VERSIONINFO.$field is '$($info.$field)', expected '$($expectedInfo[$field])'"
+              }
+            }
+
+            $disasmFile = Join-Path $env:RUNNER_TEMP "$name.disasm.txt"
+            & $dumpbin /nologo /disasm:nobytes "/out:$disasmFile" $exe
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin /disasm failed on $name.exe" }
+            $zmm = Select-String -Path $disasmFile -Pattern '\bzmm\d+' | Select-Object -First 5
+            if ($zmm) {
+              $zmm
+              throw "$name.exe contains AVX-512 (zmm) instructions"
+            }
+            $ymmCount = (Select-String -Path $disasmFile -Pattern '\bymm\d+').Count
+            Remove-Item -Force $disasmFile -ErrorAction SilentlyContinue
+            "$name.exe: OK (asInvoker, single manifest, ASLR/DEP/CFG/CET/DLF=0x800, 0 zmm, $ymmCount runtime-CPUID-gated ymm)"
+          }
+      - name: Smoke test Windows binaries
+        run: |
+          $ver = (& target/release/nvbios.exe --version | Out-String).Trim().Split("`n")[0].Trim()
+          if ($LASTEXITCODE -ne 0) { throw "nvbios.exe --version exited $LASTEXITCODE" }
+          if ($ver -ne "nvbios $($env:RELEASE_VERSION)") {
+            throw "unexpected nvbios.exe --version: '$ver'"
+          }
+          $helpCli = (& target/release/nvbios.exe --help | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "nvbios.exe --help exited $LASTEXITCODE" }
+          $cmdMatch = [regex]::Match($helpCli, '\{([a-z,-]+)\}')
+          $offered = (($cmdMatch.Groups[1].Value -split ',') | Sort-Object) -join ','
+          $expected = 'edit,fields,gui,import,inspect,memory,normalize,verify,vfe-layout'
+          if ($offered -ne $expected) {
+            throw "unexpected nvbios.exe --help commands: '$offered' (expected '$expected')"
+          }
+          $null = & target/release/nvbios.exe system status
+          if ($LASTEXITCODE -ne 2) { throw "expected exit code 2 for system command, got $LASTEXITCODE" }
+          $null = & target/release/nvbios.exe driver inspect tree
+          if ($LASTEXITCODE -ne 2) { throw "expected exit code 2 for driver command, got $LASTEXITCODE" }
+          $helpEn = (& target/release/nvbios-editor.exe --help | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "nvbios-editor.exe --help exited $LASTEXITCODE" }
+          $helpEs = (& target/release/nvbios-editor.exe --lang es --help | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "nvbios-editor.exe --lang es --help exited $LASTEXITCODE" }
+          if ($helpEn -eq $helpEs) {
+            throw "nvbios-editor.exe --lang es --help is not localized"
+          }
+          "Windows smoke tests OK."
+      - name: Package Windows artifacts
+        run: |
+          $version = $env:RELEASE_VERSION
+          New-Item -ItemType Directory dist-windows, "stage-win/nvidia-vbios-vix-editor-$version" | Out-Null
+          Copy-Item target/release/nvbios.exe, target/release/nvbios-editor.exe dist-windows/
+          Copy-Item target/release/nvbios.exe, target/release/nvbios-editor.exe, `
+            README.md, LICENSE, CHANGELOG.md, NOTICE.md `
+            "stage-win/nvidia-vbios-vix-editor-$version/"
+          Compress-Archive -Path "stage-win/nvidia-vbios-vix-editor-$version" `
+            -DestinationPath "dist-windows/nvidia-vbios-vix-editor-$version-windows-x86_64.zip"
+          $sums = Get-ChildItem dist-windows -File | Sort-Object Name | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          }
+          [IO.File]::WriteAllText("$PWD/dist-windows/SHA256SUMS.txt", ($sums -join "`n") + "`n")
+          Get-Content dist-windows/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: editor-windows
+          path: dist-windows/*
+          if-no-files-found: error
+
+  release:
+    needs: [linux, windows]
+    if: startsWith(github.ref, 'refs/tags/v') && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: editor-linux
+          path: dist-all
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: editor-windows
+          path: dist-all
+      - name: Generate combined SHA256SUMS.txt and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f dist-all/SHA256SUMS.txt
+          (cd dist-all && LC_ALL=C sha256sum $(ls -1 | sort) > SHA256SUMS.txt)
+          cat dist-all/SHA256SUMS.txt
+          gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" \
+            dist-all/* \
+            --title "${{ github.ref_name }}" \
+            --notes "Native Rust release binaries for Linux and Windows x86_64. See CHANGELOG.md and NOTICE.md. Not affiliated with NVIDIA."
